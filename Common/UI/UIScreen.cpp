@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstring>
 
 #include "Common/Log.h"
 #include "Common/System/Display.h"
@@ -6,6 +7,8 @@
 #include "Common/System/Request.h"
 #include "Common/Input/InputState.h"
 #include "Common/Input/KeyCodes.h"
+#include "Common/TimeUtil.h"
+#include "Common/UI/UI.h"
 #include "Common/UI/UIScreen.h"
 #include "Common/UI/Context.h"
 #include "Common/UI/ScreenManager.h"
@@ -185,7 +188,29 @@ ScreenRenderFlags UIScreen::render(ScreenRenderMode mode) {
 		UI::LayoutViewHierarchy(uiContext, GetContentBounds(uiContext), root_);
 	}
 
-	uiContext.PushTransform({translation_, scale_, alpha_});
+	// PlayStation 5 spatial entrance animation (smooth scale + gentle glide + fade) on UI screens!
+	Vec3 animTrans = translation_;
+	Vec3 animScale = scale_;
+	float animAlpha = alpha_;
+	if (UI::g_ps5SmoothMode > 0 && strcmp(tag(), "game") != 0 && strcmp(tag(), "TouchControlLayout") != 0) {
+		double now = time_now_d();
+		if (ps5EnterStartTime_ < 0.0) {
+			ps5EnterStartTime_ = now;
+		}
+		float dur = (UI::g_ps5SmoothMode == 2) ? 0.28f : 0.16f;
+		float rawT = std::clamp((float)((now - ps5EnterStartTime_) / dur), 0.0f, 1.0f);
+		float inv = 1.0f - rawT;
+		float ease = 1.0f - inv * inv * inv * inv * inv; // EaseOutQuint
+		if (rawT < 1.0f) {
+			float sc = 0.965f + 0.035f * ease;
+			animScale.x *= sc;
+			animScale.y *= sc;
+			animTrans.y += (1.0f - ease) * 14.0f;
+			animAlpha *= ease;
+		}
+	}
+
+	uiContext.PushTransform({animTrans, animScale, animAlpha});
 
 	uiContext.Begin();
 	DrawBackground(uiContext);

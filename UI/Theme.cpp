@@ -171,10 +171,31 @@ static void LoadThemeInfo(const std::vector<Path> &directories) {
 		}
 	}
 
-	// Alphabetical, like the shaders, with Default first. It's also built in, in case the assets don't have it.
-	auto defaultIter = std::find(themeInfos.begin(), themeInfos.end(), "Default");
 	ThemeInfo def{};
-	def.name = "Default";
+	def.name = "PS5 Obsidian Blue";
+	def.uItemStyleFg = 0xFFFFF4EE;
+	def.uItemStyleBg = 0xC82E1A11;
+	def.uItemFocusedStyleFg = 0xFFFFFFFF;
+	def.uItemFocusedStyleBg = 0xEED17000;
+	def.uItemDownStyleFg = 0xFFFFFFFF;
+	def.uItemDownStyleBg = 0xFCFF8E1A;
+	def.uItemDisabledStyleFg = 0x80B89B8A;
+	def.uItemDisabledStyleBg = 0x9020110B;
+	def.uHeaderStyleFg = 0xFFF0C8A9;
+	def.uInfoStyleFg = 0xFFF8E4D6;
+	def.uInfoStyleBg = 0xB028150D;
+	def.uPopupStyleFg = 0xFFFFF8F4;
+	def.uPopupStyleBg = 0xF226150D;
+	def.uBackgroundColor = 0xFF180C07;
+	def.uScrollbarColor = 0xAAFFB85E;
+	def.uPopupSliderColor = 0xFFFFE8D8;
+	def.uPopupSliderFocusedColor = 0xFFFFB52E;
+	def.choiceRoundRadius = 16.0f;
+
+	auto defaultIter = std::find(themeInfos.begin(), themeInfos.end(), "PS5 Obsidian Blue");
+	if (defaultIter == themeInfos.end()) {
+		defaultIter = std::find(themeInfos.begin(), themeInfos.end(), "Default");
+	}
 	if (defaultIter != themeInfos.end()) {
 		def = *defaultIter;
 		themeInfos.erase(defaultIter);
@@ -198,10 +219,10 @@ void UpdateTheme() {
 		ReloadAllThemeInfo();
 	}
 
-	int defaultThemeIndex = -1;
+	int defaultThemeIndex = 0;
 	int selectedThemeIndex = -1;
-	for (int i = 0; i < themeInfos.size(); ++i) {
-		if (themeInfos[i].name == "Default") {
+	for (int i = 0; i < (int)themeInfos.size(); ++i) {
+		if (themeInfos[i].name == "PS5 Obsidian Blue" || themeInfos[i].name == "Default") {
 			defaultThemeIndex = i;
 		}
 		if (themeInfos[i].name == g_Config.sThemeName) {
@@ -209,13 +230,12 @@ void UpdateTheme() {
 		}
 	}
 
-	// Reset to Default if not found
-	if (selectedThemeIndex < 0 || selectedThemeIndex >= themeInfos.size()) {
-		g_Config.sThemeName = "Default";
-		selectedThemeIndex = defaultThemeIndex;
-		if (selectedThemeIndex < 0) {
-			_dbg_assert_(false);
-			// No themes? Bad.
+	// Reset to PS5 Obsidian Blue if not found
+	if (selectedThemeIndex < 0 || selectedThemeIndex >= (int)themeInfos.size()) {
+		if (defaultThemeIndex >= 0 && defaultThemeIndex < (int)themeInfos.size()) {
+			g_Config.sThemeName = themeInfos[defaultThemeIndex].name;
+			selectedThemeIndex = defaultThemeIndex;
+		} else {
 			return;
 		}
 	}

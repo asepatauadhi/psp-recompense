@@ -87,6 +87,7 @@ protected:
 	bool recreateViews_ = true;
 	DeviceOrientation lastOrientation_ = DeviceOrientation::Landscape;
 	ViewLayoutMode lastLayoutMode_ = ViewLayoutMode::ApplyInsets;
+	double ps5EnterStartTime_ = -1.0;
 };
 
 class UIDialogScreen : public UIScreen {

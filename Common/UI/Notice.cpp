@@ -97,14 +97,33 @@ void MeasureNotice(const UIContext &dc, NoticeLevel level, std::string_view text
 }
 
 void RenderNotice(UIContext &dc, Bounds bounds, float height1, NoticeLevel level, std::string_view text, std::string_view details, std::string_view iconName, int align, float alpha, OSDMessageFlags flags, float timeVal, float padding, float radius, RoundCorners corners) {
-	UI::Drawable background = UI::Drawable(colorAlpha(GetNoticeBackgroundColor(level), alpha));
+	// PlayStation 5 dark frosted-glass notification pill with smooth slide-in & colored left accent strip!
+	float slideT = std::clamp(timeVal / 0.26f, 0.0f, 1.0f);
+	float inv = 1.0f - slideT;
+	float easeSlide = 1.0f - inv * inv * inv * inv;
+	if (slideT < 1.0f) {
+		bounds.x += (1.0f - easeSlide) * 28.0f;
+	}
 
+	uint32_t accentColor = GetNoticeBackgroundColor(level);
+	if (level == NoticeLevel::INFO) {
+		accentColor = UI::g_ps5AccentABGR & 0x00FFFFFF;
+	}
+	uint32_t ps5PillBg = colorAlpha(0x26170D, alpha * 0.94f);
+	UI::Drawable background = UI::Drawable(ps5PillBg);
 	uint32_t foreGround = whiteAlpha(alpha);
+	float pillRadius = std::max(radius, 14.0f);
 
 	if (!(flags & OSDMessageFlags::Transparent)) {
-		dc.FillRoundRect(background, bounds, radius, corners);
+		dc.FillRoundRect(background, bounds, pillRadius, corners);
+		dc.Draw()->DrawRoundRect(bounds, pillRadius, colorAlpha(0xFFFFFF, alpha * 0.22f), RoundRectStyle::OutlineThin, corners);
+		// Signature PlayStation 5 glowing vertical accent indicator on left edge
+		Bounds strip(bounds.x + 5.0f, bounds.y + 7.0f, 4.0f, std::max(8.0f, bounds.h - 14.0f));
+		dc.FillRoundRect(UI::Drawable(colorAlpha(accentColor, alpha)), strip, 2.0f);
 	}
 	bounds = bounds.Expand(-padding);
+	bounds.x += 6.0f;
+	bounds.w -= 6.0f;
 
 	float iconW = 0.0f;
 	float iconH = 0.0f;

@@ -75,6 +75,8 @@
 #include "UI/BackgroundAudio.h"
 #include "UI/MiscViews.h"
 #include "UI/AdhocServerScreen.h"
+#include "UI/PS5Style.h"
+#include "Core/X6881Optimizer.h"
 
 // This is in an objective-C file.
 #if PPSSPP_PLATFORM(IOS)
@@ -770,8 +772,30 @@ void GamePauseScreen::CreateViews() {
 
 	if (!portrait) {
 		Choice *continueChoice = topGroup->Add(new Choice(pa->T("Continue"), ImageID("I_PLAY")));
+		continueChoice->SetHighlighted(true);
 		root_->SetDefaultFocusView(continueChoice);
 		continueChoice->OnClick.Handle<UIScreen>(this, &UIScreen::OnBack);
+	}
+
+	// PlayStation 5 Control Center Quick Actions Strip!
+	if (g_Config.bQuickPauseOverlay) {
+		ChoiceGroup *ps5Quick = rightColumnItems->Add(new ChoiceGroup("PS5 Control Center"));
+		std::string turboLabel = g_Config.bX6881PerfFixes
+			? StringFromFormat("X6881: %s", X6881::GetProfileShortName(g_Config.iX6881PerfProfile))
+			: "X6881 Engine: Off";
+		ps5Quick->Add(new Choice(turboLabel, ImageID("I_GEAR_STAR")))->OnClick.Add([this](UI::EventParams &) {
+			int next = (g_Config.iX6881PerfProfile % 4) + 1;
+			X6881::ApplyProfile((X6881PerfProfile)next, true);
+			RecreateViews();
+		});
+		ps5Quick->Add(new Choice("Touch Controls & Presets", ImageID("I_CONTROLLER")))->OnClick.Add([this](UI::EventParams &) {
+			screenManager()->push(new TouchControlLayoutScreen(gamePath_));
+		});
+		ps5Quick->Add(new Choice("Capture Screenshot", ImageID("I_DISPLAY")))->OnClick.Add([this](UI::EventParams &) {
+			TakeUserScreenshot(true);
+			g_OSD.Show(OSDType::MESSAGE_SUCCESS, "PS5 Share: Screenshot Captured", "", "I_DISPLAY", 2.5f, "ps5shot");
+			TriggerFinish(DR_BACK);
+		});
 	}
 
 	if (topGroup->GetNumSubviews() == 0) {
@@ -1051,6 +1075,10 @@ void ConfirmAndStopGame(ScreenManager *screenManager) {
 }
 
 void GamePauseScreen::OnExit(UI::EventParams &e) {
+	// Quality of Life: Auto-save state to Slot 5 before exiting game cleanly!
+	if (g_Config.bAutoSaveOnExit && !Achievements::HardcoreModeActive() && NetworkAllowSaveState()) {
+		SaveState::SaveSlot(saveStatePrefix_, 4, nullptr);
+	}
 	std::string confirmExitMessage = GetConfirmExitMessage();
 
 	if (!confirmExitMessage.empty()) {

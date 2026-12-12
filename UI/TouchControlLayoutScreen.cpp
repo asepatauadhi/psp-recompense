@@ -29,17 +29,27 @@
 
 #include "Common/CommonTypes.h"
 #include "Common/Log.h"
+#include "Common/StringUtils.h"
 #include "Core/Config.h"
 #include "Core/System.h"
 #include "GPU/Common/PresentationCommon.h"
 #include "UI/GamepadEmu.h"
 #include "UI/TouchControlLayoutScreen.h"
 #include "UI/TouchControlVisibilityScreen.h"
+#include "UI/TouchPresets.h"
+#include "UI/PS5Style.h"
 
 static float layoutAreaScale = 1.0f;
 
 static u32 GetButtonColor() {
-	return g_Config.iTouchButtonStyle != 0 ? 0xFFFFFF : 0xc0b080;
+	switch (g_Config.iTouchButtonStyle) {
+	case 0: return 0xc0b080;
+	case 3: return 0xE8D8CC;
+	case 4: return 0x988878;
+	case 5: return 0xF0E6DC;
+	case 6: return PS5::GetTouchAccentColorABGR(g_Config.iTouchButtonAccent) & 0x00FFFFFF;
+	default: return 0xFFFFFF;
+	}
 }
 
 class DragDropButton : public MultiTouchButton {
@@ -670,6 +680,32 @@ void TouchControlLayoutScreen::CreateViews() {
 	leftColumn->Add(mode_);
 	leftColumn->Add(new Choice(co->T("Customize")))->OnClick.Add([this](UI::EventParams &e) {
 		screenManager()->push(new TouchControlVisibilityScreen(gamePath_));
+	});
+
+	// PSP Recompense: Quick Preset & Button Style customizers right inside Layout Editor!
+	ChoiceGroup *presetGroup = leftColumn->Add(new ChoiceGroup());
+	presetGroup->Add(new Choice(StringFromFormat("Preset: %s", TouchPresets::GetPresetName((TouchLayoutPreset)g_Config.iTouchLayoutPreset))))->OnClick.Add([this](UI::EventParams &) {
+		int next = (g_Config.iTouchLayoutPreset + 1) % 6;
+		const Bounds &b = GetLayoutBounds(*screenManager()->getUIContext());
+		const DeviceOrientation orient = GetDeviceOrientation();
+		TouchPresets::ApplyPreset(&g_Config.GetTouchControlsConfig(orient), (TouchLayoutPreset)next, orient, b.w, b.h, true);
+		RecreateViews();
+	});
+	static const char *styleShortNames[7] = { "Classic", "Thin", "Glow", "PS5 Glass", "Midnight", "PSP Color", "Neon" };
+	int styleIdx = std::clamp(g_Config.iTouchButtonStyle, 0, 6);
+	presetGroup->Add(new Choice(StringFromFormat("Style: %s", styleShortNames[styleIdx])))->OnClick.Add([this](UI::EventParams &) {
+		g_Config.iTouchButtonStyle = (g_Config.iTouchButtonStyle + 1) % 7;
+		RecreateViews();
+	});
+	presetGroup->Add(new Choice("Save Slot 1"))->OnClick.Add([this](UI::EventParams &) {
+		const DeviceOrientation orient = GetDeviceOrientation();
+		TouchPresets::SaveCustomSlot(g_Config.GetTouchControlsConfig(orient), orient, 1);
+	});
+	presetGroup->Add(new Choice("Load Slot 1"))->OnClick.Add([this](UI::EventParams &) {
+		const DeviceOrientation orient = GetDeviceOrientation();
+		if (TouchPresets::LoadCustomSlot(&g_Config.GetTouchControlsConfig(orient), orient, 1)) {
+			RecreateViews();
+		}
 	});
 
 	ChoiceGroup *gridControls = leftColumn->Add(new ChoiceGroup());

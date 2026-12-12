@@ -219,29 +219,6 @@ void BuildGeneralSettings(SettingsPage *page, SystemPageState *state) {
 	SettingsPageHost *host = page->Host();
 
 	page->Header();
-
-	page->Custom("Language", [host](UI::ViewGroup *parent) -> UI::View * {
-		auto langCodeToName = [](std::string_view value) -> std::string {
-			auto &mapping = GetLangValuesMapping();
-			auto iter = mapping.find(value);
-			if (iter != mapping.end()) {
-				return iter->second.first;
-			}
-			return std::string(value);
-		};
-
-		ChoiceWithValueDisplay *language = parent->Add(new ChoiceWithValueDisplay(&g_Config.sLanguageIni, T(I18NCat::SYSTEM, "Language"), langCodeToName));
-		language->SetIconLeft(ImageID("I_LANGUAGE"));
-		language->OnClick.Add([host](UI::EventParams &e) {
-			auto sy = GetI18NCategory(I18NCat::SYSTEM);
-			auto langScreen = new NewLanguageScreen(sy->T("Language"));
-			// The actual switching is handled in OnCompleted in NewLanguageScreen.
-			if (e.v)
-				langScreen->SetPopupOrigin(e.v);
-			host->PageScreenManager()->push(langScreen);
-		});
-		return language;
-	});
 	page->Link({I18NCat::SYSTEM, "User interface"}, I18NCat::SYSTEM, &BuildUISettingsPage);
 
 	page->Header();

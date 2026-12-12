@@ -1,57 +1,49 @@
 // Copyright (c) 2012- PPSSPP Project.
-
-// This program is free software: you can redistribute it and/or modify
-// it under the terms of the GNU General Public License as published by
-// the Free Software Foundation, version 2.0 or later versions.
-
-// This program is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License 2.0 for more details.
-
-// A copy of the GPL 2.0 should have been included with the program.
-// If not, see http://www.gnu.org/licenses/
-
-// Official git repository and contact information can be found at
-// https://github.com/hrydgard/ppsspp and http://www.ppsspp.org/.
+// PSP Recompense — Authentic PlayStation 5 Game Launch Animation + Classic PSP PMF Support.
 
 #pragma once
 
 #include <memory>
 #include <string>
 
+#include "Common/File/Path.h"
 #include "Common/Math/geom2d.h"
 
 class UIContext;
 class PMFVideoTexture;
 
-// The PSP's game start intro, which the XMB plays before it starts a game: the firmware's
-// flash0:/vsh/resource/gameboot.pmf, a PSMF movie (480x272 video, ATRAC3+ audio in private stream
-// 0xBD). EmuScreen plays it while a game boots, when g_Config.bGameBootAnimation is on, for games
-// that weren't started from the XMB (those get it from the XMB itself).
 class GameBootAnimation {
 public:
 	GameBootAnimation();
 	~GameBootAnimation();
 
-	// Whether there's a gameboot.pmf to play, and a video player to play it.
+	// Whether any game boot animation mode (PS5 or Classic PMF) is available.
 	static bool Available();
 
-	// Starts it. False if it couldn't be loaded.
-	bool Start();
-	// Once a frame: ends it when it's over.
+	// Starts the configured game launch animation for `gamePath`.
+	bool Start(const Path &gamePath = Path());
+	// Once a frame: advances animation and ends when complete.
 	void Update();
 	bool IsPlaying() const { return playing_; }
+	// True during the final dissolve tail so the game can render live underneath!
+	bool IsFadingOut() const { return ps5Mode_ && fadingOut_; }
 	// Ends it early.
 	void Stop();
-	// Over everything, in black, with the movie where the PSP's screen is.
+	// Draws the PS5 full-screen game key-art launch splash or Classic PSP PMF.
 	void Draw(UIContext &dc, const Bounds &screen);
 	void DeviceLost();
 
 private:
+	void DrawPS5Launch(UIContext &dc);
+
 	std::string file_;
 	std::unique_ptr<PMFVideoTexture> video_;
+	Path gamePath_;
+	std::string gameTitle_;
+	std::string gameId_;
 	double startTime_ = 0.0;
 	double duration_ = 0.0;
 	bool playing_ = false;
+	bool ps5Mode_ = false;
+	bool fadingOut_ = false;
 };

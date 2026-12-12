@@ -282,6 +282,8 @@ private:
 	bool absolute_ = false;
 
 	GameButtonType type_;
+	float ps5FocusAnim_ = 0.0f;
+	double ps5LastDrawTime_ = 0.0;
 };
 
 // Also used for the folder buttons.

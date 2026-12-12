@@ -53,6 +53,8 @@
 #include "UI/InstallPkgScreen.h"
 #include "UI/Background.h"
 #include "UI/GameBrowser.h"
+#include "UI/PS5Style.h"
+#include "Core/X6881Optimizer.h"
 #include "Core/Config.h"
 #include "Core/Loaders.h"
 #include "Common/Data/Text/I18n.h"
@@ -329,40 +331,22 @@ public:
 		UI::AnchorLayout::Draw(dc);
 
 		const AtlasImage *iconImg = dc.Draw()->GetAtlas()->getImage(GetIconID());
-		const AtlasImage *logoImg = dc.Draw()->GetAtlas()->getImage(ImageID("I_LOGO"));
 		if (!iconImg) {
 			return;
 		}
 
-		dc.Draw()->DrawImage(GetIconID(), bounds_.x, bounds_.y, 1.0f);
+		const PS5::Palette &pal = PS5::GetPalette();
+		dc.Draw()->DrawImage(GetIconID(), bounds_.x, bounds_.y + 2, 0.92f);
 
-		if (bounds_.w < iconImg->w + logoImg->w + 36) {
+		if (bounds_.w < iconImg->w + 110) {
 			return;
 		}
 
-		dc.Draw()->DrawImage(ImageID("I_LOGO"), bounds_.x + iconImg->w + 8, bounds_.y + 4, 1.0f);
-
-		std::string versionString = g_Config.sVersionOverride.empty() ? PPSSPP_GIT_VERSION : g_Config.sVersionOverride;
-		// Strip the 'v' from the displayed version, and shorten the commit hash.
-		if (versionString.size() > 2) {
-			if (versionString[0] == 'v' && isdigit(versionString[1])) {
-				versionString = versionString.substr(1);
-			}
-			if (CountChar(versionString, '-') == 2) {
-				// Shorten the commit hash.
-				size_t cutPos = versionString.find_last_of('-') + 8;
-				versionString = versionString.substr(0, std::min(cutPos, versionString.size()));
-			}
-		}
 		dc.Flush();
-
-		const bool tiny = versionString.size() > 10;
-
-		const FontStyle *style = GetTextStyle(dc, tiny ? TextSize::Tiny : TextSize::Small);
-		dc.DrawText(*style, versionString,
-			bounds_.x + iconImg->w + 8,
-			bounds_.y + logoImg->h + (tiny ? 8 : 6),
-			dc.GetTheme().infoStyle.fgColor);
+		const float textX = bounds_.x + iconImg->w + 8.0f;
+		dc.DrawTextShadow(dc.GetTheme().uiFontBig, "PSP Recompense", textX, bounds_.y + 6.0f, 0xFFFFFFFF);
+		std::string subStr = g_Config.bX6881PerfFixes ? "PS5 EDITION  •  X6881" : "PLAYSTATION 5 EDITION";
+		dc.DrawText(dc.GetTheme().uiFontTiny, subStr, textX, bounds_.y + 42.0f, pal.accent);
 	}
 
 	void GetContentDimensions(const UIContext &dc, float &w, float &h) const override {
@@ -399,22 +383,17 @@ void MainScreen::CreateMainButtons(UI::LinearLayout *parent, bool portrait) {
 	// !System_GetPropertyBool(SYSPROP_APP_GOLD) && (System_GetPropertyInt(SYSPROP_DEVICE_TYPE) != DEVICE_TYPE_VR);
 
 	if (portrait) {
-		// Icon buttons only, and no exit button - there's no space.
 		parent->Add(new Spacer(1.0f, new LinearLayoutParams(1.0f)));
 		if (System_GetPropertyBool(SYSPROP_HAS_FILE_BROWSER)) {
 			parent->Add(new Choice(ImageID("I_FOLDER_OPEN"), new LinearLayoutParams()))->OnClick.Handle(this, &MainScreen::OnLoadFile);
 		}
+		parent->Add(new Choice(ImageID("I_GEAR_STAR"), new LinearLayoutParams()))->OnClick.Add([this](UI::EventParams &) {
+			auto *settings = new GameSettingsScreen(Path());
+			settings->OpenTab("GameSettingsRecompense");
+			this->screenManager()->push(settings);
+		});
 		parent->Add(new Choice(ImageID("I_GEAR"), new LinearLayoutParams()))->OnClick.Handle(this, &MainScreen::OnGameSettings);
 		parent->Add(new Choice(ImageID("I_INFO"), new LinearLayoutParams()))->OnClick.Handle(this, &MainScreen::OnCredits);
-		if (showGold) {
-			Choice *gold = parent->Add(new Choice(ImageID("I_ICON_GOLD"), new LinearLayoutParams()));
-			gold->OnClick.Add([this](UI::EventParams &) {
-				LaunchBuyGold(this->screenManager());
-			});
-			gold->SetIconRight(ImageID("I_ICON_GOLD"), 0.5f);
-			gold->SetImageScale(0.6f);  // for the left icon.
-			gold->SetShine(true);
-		}
 		parent->SetRoundCorners();
 		return;
 	} else {
@@ -422,24 +401,26 @@ void MainScreen::CreateMainButtons(UI::LinearLayout *parent, bool portrait) {
 		buttons->SetPadding(Margins(0));
 		buttons->SetSpacing(12.0f);
 
+		ChoiceGroup *ps5Hub = buttons->Add(new ChoiceGroup());
+		Choice *hubBtn = ps5Hub->Add(new Choice(g_Config.bX6881PerfFixes ? "PS5 & X6881 Turbo" : "PS5 & X6881 Hub", ImageID("I_GEAR_STAR")));
+		hubBtn->SetHighlighted(true);
+		hubBtn->OnClick.Add([this](UI::EventParams &) {
+			auto *settings = new GameSettingsScreen(Path());
+			settings->OpenTab("GameSettingsRecompense");
+			this->screenManager()->push(settings);
+		});
+
 		ChoiceGroup *mainButtons = buttons->Add(new ChoiceGroup());
 
 		if (System_GetPropertyBool(SYSPROP_HAS_FILE_BROWSER)) {
-			mainButtons->Add(new Choice(mm->T("Load", "Load...")))->OnClick.Handle(this, &MainScreen::OnLoadFile);
+			mainButtons->Add(new Choice(mm->T("Load", "Load Game..."), ImageID("I_FOLDER_OPEN")))->OnClick.Handle(this, &MainScreen::OnLoadFile);
 		}
-		mainButtons->Add(new Choice(mm->T("Game Settings", "Settings")))->OnClick.Handle(this, &MainScreen::OnGameSettings);
-		mainButtons->Add(new Choice(mm->T("About PPSSPP")))->OnClick.Handle(this, &MainScreen::OnCredits);
-		mainButtons->Add(new Choice(mm->T("www.ppsspp.org")))->OnClick.Handle(this, &MainScreen::OnPPSSPPOrg);
-
-		if (showGold) {
-			Choice *gold = mainButtons->Add(new Choice(System_GetPropertyBool(SYSPROP_APP_GOLD) ? std::string_view("PPSSPP Gold") : mm->T("Buy PPSSPP Gold")));
-			gold->OnClick.Add([this](UI::EventParams &) {
-				LaunchBuyGold(this->screenManager());
-			});
-			gold->SetIconRight(ImageID("I_ICON_GOLD"), 0.5f);
-			gold->SetImageScale(0.6f);
-			gold->SetShine(true);
-		}
+		mainButtons->Add(new Choice(mm->T("Game Settings", "Settings"), ImageID("I_GEAR")))->OnClick.Handle(this, &MainScreen::OnGameSettings);
+		mainButtons->Add(new Choice("Credits (Adhi & PPSSPP)", ImageID("I_INFO")))->OnClick.Add([this](UI::EventParams &) {
+			auto *settings = new GameSettingsScreen(Path());
+			settings->OpenTab("GameSettingsCredits");
+			this->screenManager()->push(settings);
+		});
 
 		// Exit button.
 
@@ -821,21 +802,29 @@ void MainScreen::OnLoadFile(UI::EventParams &e) {
 }
 
 void MainScreen::DrawBackground(UIContext &dc) {
+	if (!g_Config.bPS5HomeGameBackdrop) {
+		return;
+	}
+	// On PS5 Home, automatically showcase the most recent game's full-bleed hero artwork when nothing is focused!
+	if (highlightedBackgrounds_.empty() && g_recentFiles.HasAny()) {
+		const auto recents = g_recentFiles.GetRecentFiles();
+		if (!recents.empty()) {
+			highlightedBackgrounds_.push_back({ Path(recents[0]), time_now_d(), -1.0 });
+		}
+	}
 	if (highlightedBackgrounds_.empty()) {
 		return;
 	}
 
-	constexpr float fadeTime = 0.25f;
-
+	constexpr float fadeTime = 0.35f;
 	double now = time_now_d();
+	bool drewAny = false;
 
 	for (auto iter = highlightedBackgrounds_.begin(); iter != highlightedBackgrounds_.end(); ) {
-		std::shared_ptr<GameInfo> ginfo;
-		ginfo = g_gameInfoCache->GetInfo(dc.GetDrawContext(), iter->gamePath, GameInfoFlags::PIC1);
+		std::shared_ptr<GameInfo> ginfo = g_gameInfoCache->GetInfo(dc.GetDrawContext(), iter->gamePath, GameInfoFlags::PIC1);
 		float timeSinceStart = float(now - std::max(iter->startTime, ginfo->pic1.timeLoaded));
-		float alpha = std::clamp(timeSinceStart / fadeTime, 0.0f, 1.0f);
+		float alpha = PS5::EaseOutQuint(std::clamp(timeSinceStart / fadeTime, 0.0f, 1.0f));
 		if (iter->endTime > 0.0) {
-			// TODO: Consider only fading out if it's the last one in the list, to avoid background shine-through.
 			float fadeOutAlpha = std::max(0.0f, float(now - iter->endTime) / fadeTime);
 			if (fadeOutAlpha > 1.0f) {
 				iter = highlightedBackgrounds_.erase(iter);
@@ -849,7 +838,24 @@ void MainScreen::DrawBackground(UIContext &dc) {
 			continue;
 		}
 
-		DrawBackgroundTexture(dc, ginfo->pic1.texture, Lin::Vec3(0.0f, 0.0f, 0.0f), alpha);
+		DrawBackgroundTexture(dc, ginfo->pic1.texture, Lin::Vec3(0.0f, 0.0f, 0.0f), alpha * 0.62f);
+		drewAny = true;
+	}
+
+	if (drewAny) {
+		// PS5 cinematic readability gradient scrim over full-bleed game key art
+		const Bounds sb = dc.GetBounds();
+		dc.Flush();
+		dc.BeginNoTex();
+		dc.Draw()->RectVGradient(sb.x, sb.y, sb.x2(), sb.y2(), 0x88140A05, 0xCC120804);
+		dc.Flush();
+		dc.Begin();
+	}
+}
+
+void MainScreen::DrawForeground(UIContext &dc) {
+	if (GetDeviceOrientation() == DeviceOrientation::Landscape) {
+		PS5::DrawTopStatusPill(dc, dc.GetLayoutBounds(LayoutMode(), UseImmersiveMode(), ReserveHiddenNavBar()));
 	}
 }
 

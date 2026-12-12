@@ -160,6 +160,8 @@
 #include "UI/SettingsPage.h"
 #include "UI/RemoteISOScreen.h"
 #include "UI/Theme.h"
+#include "UI/PS5Style.h"
+#include "Core/X6881Optimizer.h"
 #include "UI/PauseScreen.h"
 #include "UI/UIAtlas.h"
 #if PPSSPP_PLATFORM(UWP)
@@ -522,7 +524,7 @@ Path boot_mountIso;
 
 // This is called before NativeInit so we do a little bit of initialization here.
 void NativeGetAppInfo(std::string *app_dir_name, std::string *app_nice_name, bool *landscape, std::string *version) {
-	*app_nice_name = "PPSSPP";
+	*app_nice_name = "PSP Recompense";
 	*app_dir_name = "ppsspp";
 	*landscape = true;
 	*version = PPSSPP_GIT_VERSION;
@@ -532,7 +534,9 @@ void PostLoadConfig() {
 	if (g_Config.currentDirectory.empty()) {
 		g_Config.currentDirectory = g_Config.defaultCurrentDirectory;
 	}
-	g_i18nrepo.LoadIni(g_Config.sLanguageIni);
+	// PSP Recompense is strictly English-only.
+	g_Config.sLanguageIni = "en_US";
+	g_i18nrepo.LoadIni("en_US");
 
 #if !PPSSPP_PLATFORM(WINDOWS) || PPSSPP_PLATFORM(UWP)
 	CreateSysDirectories();
@@ -1151,6 +1155,8 @@ bool NativeInitGraphics(GraphicsContext *graphicsContext) {
 	uiContext = new UIContext();
 	uiContext->SetTheme(GetTheme());
 	uiContext->SetAtlasProvider(&AtlasProvider);
+	X6881::AutoConfigureIfNeeded();
+	PS5::SyncThemeFromConfig();
 	UpdateTheme();
 
 	ui_draw2d.Init(g_draw, texColorPipeline);
@@ -1340,6 +1346,7 @@ static void SendMouseDeltaAxis();
 
 void NativeFrame(GraphicsContext *graphicsContext) {
 	PROFILE_END_FRAME();
+	PS5::SyncUIRuntimeState();
 
 	if (!(Core_IsActive() || Core_IsStepping()))
 		UpdateUIState(UISTATE_MENU);

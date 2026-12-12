@@ -1,5 +1,8 @@
 #include <algorithm>
+#include <cmath>
 #include <mutex>
+
+#include "Common/Data/Color/RGBAUtil.h"
 
 #include "Common/Input/InputState.h"
 #include "Common/Input/KeyCodes.h"
@@ -205,23 +208,44 @@ Clickable::Clickable(LayoutParams *layoutParams)
 }
 
 void View::DrawFocusOutline(UIContext &dc, float radius) const {
-	dc.Draw()->DrawRoundRect(bounds_, radius, dc.GetTheme().itemFocusedStyle.background.color, RoundRectStyle::OutlineThin, roundCorners_);
+	if (g_ps5GlassEffects) {
+		float pulse = 0.76f + 0.24f * sinf((float)time_now_d() * 4.2f);
+		dc.DrawRectDropShadow(bounds_.Expand(1.0f), 10.0f, 0.50f * pulse, g_ps5AccentABGR & 0x00FFFFFF);
+		dc.Draw()->DrawRoundRect(bounds_.Expand(1.2f), radius + 1.2f, colorAlpha(0xFFFFFFFF, 0.94f), RoundRectStyle::OutlineThin, roundCorners_);
+	} else {
+		dc.Draw()->DrawRoundRect(bounds_, radius, dc.GetTheme().itemFocusedStyle.background.color, RoundRectStyle::OutlineThin, roundCorners_);
+	}
 }
 
 void Clickable::DrawBG(UIContext &dc, const Style &style, float radius) {
+	Bounds drawBounds = bounds_;
+	if (down_ && g_ps5SmoothMode > 0) {
+		// Subtle tactile PS5 press-in micro-compression
+		drawBounds = bounds_.Expand(-1.5f);
+	}
 	if (style.background.type == DRAW_SOLID_COLOR) {
-		if (time_now_d() - bgColorLast_ >= 0.25f) {
+		float dur = g_ps5SmoothMode == 0 ? 0.01f : (down_ ? 0.07f : 0.18f);
+		if (time_now_d() - bgColorLast_ >= 0.35f) {
 			bgColor_->Reset(style.background.color);
 		} else if (bgColor_->CurrentValue() != style.background.color) {
-			bgColor_->Divert(style.background.color, down_ ? 0.05f : 0.1f);
+			bgColor_->Divert(style.background.color, dur);
 		}
 		bgColorLast_ = time_now_d();
-		dc.FillRoundRect(Drawable(bgColor_->CurrentValue()), bounds_, radius, roundCorners_);
+		dc.FillRoundRect(Drawable(bgColor_->CurrentValue()), drawBounds, radius, roundCorners_);
 	} else {
-		dc.FillRoundRect(style.background, bounds_, radius, roundCorners_);
+		dc.FillRoundRect(style.background, drawBounds, radius, roundCorners_);
+	}
+	if (g_ps5GlassEffects && (style.background.color & 0xFF000000) != 0) {
+		// Subtle PlayStation 5 frosted glass hairline edge
+		dc.Draw()->DrawRoundRect(drawBounds, radius, HasFocus() ? 0xE8FFFFFF : 0x22FFFFFF, RoundRectStyle::OutlineThin, roundCorners_);
+	}
+	if (HasFocus() && IsEnabled() && g_ps5GlassEffects) {
+		float pulse = 0.72f + 0.28f * sinf((float)time_now_d() * 3.8f);
+		dc.DrawRectDropShadow(drawBounds, 11.0f, 0.45f * pulse, g_ps5AccentABGR & 0x00FFFFFF);
+		dc.Draw()->DrawRoundRect(drawBounds.Expand(1.0f), radius + 1.0f, colorAlpha(0xFFFFFFFF, 0.92f), RoundRectStyle::OutlineThin, roundCorners_);
 	}
 	if (highlighted_) {
-		dc.Draw()->DrawRoundRect(bounds_, radius, 0xFFFFFFFF, RoundRectStyle::OutlineThin, roundCorners_);
+		dc.Draw()->DrawRoundRect(drawBounds, radius, 0xFFFFFFFF, RoundRectStyle::OutlineThin, roundCorners_);
 	}
 	// Disabled items can be focused (to read them), but keep their disabled background.
 	if (HasFocus() && !IsEnabled()) {
@@ -230,6 +254,9 @@ void Clickable::DrawBG(UIContext &dc, const Style &style, float radius) {
 }
 
 void Clickable::ClickInternal() {
+	if (g_ps5UIHaptics) {
+		System_Vibrate(HAPTIC_VIRTUAL_KEY);
+	}
 	UI::EventParams e{};
 	e.v = this;
 	if (hasAutoResult_) {
@@ -904,19 +931,63 @@ void CheckBox::Draw(UIContext &dc) {
 
 	DrawBG(dc, style, dc.GetTheme().choiceRoundRadius);
 
-	float imageW, imageH;
-	dc.Draw()->MeasureImage(image, &imageW, &imageH);
-
-	const int paddingX = 12;
-	// Padding right of the checkbox image too.
-	const float availWidth = bounds_.w - paddingX * 2 - imageW - paddingX;
-
+	const int paddingX = 14;
 	const Bounds bounds = ContentBounds();
-	if (!text_.empty()) {
-		Bounds textBounds(bounds.x + paddingX, bounds.y, availWidth, bounds.h);
-		dc.DrawTextRectSqueeze(dc.GetTheme().uiFont, text_, textBounds, style.fgColor, ALIGN_VCENTER | FLAG_WRAP_TEXT);
+
+	if (imageID_.isValid()) {
+		float imageW, imageH;
+		dc.Draw()->MeasureImage(image, &imageW, &imageH);
+		const float availWidth = bounds_.w - paddingX * 2 - imageW - paddingX;
+		if (!text_.empty()) {
+			Bounds textBounds(bounds.x + paddingX, bounds.y, availWidth, bounds.h);
+			dc.DrawTextRectSqueeze(dc.GetTheme().uiFont, text_, textBounds, style.fgColor, ALIGN_VCENTER | FLAG_WRAP_TEXT);
+		}
+		dc.Draw()->DrawImage(image, bounds.x2() - paddingX, bounds.centerY(), 1.0f, style.fgColor, ALIGN_RIGHT | ALIGN_VCENTER);
+	} else {
+		// Smooth PlayStation 5 / iOS-style animated pill toggle switch!
+		const float target = Toggled() ? 1.0f : 0.0f;
+		const double now = time_now_d();
+		if (toggleAnim_ < 0.0f || g_ps5SmoothMode == 0) {
+			toggleAnim_ = target;
+		} else {
+			float dt = std::clamp((float)(now - toggleLastTime_), 0.0f, 0.05f);
+			float speed = g_ps5SmoothMode == 2 ? 15.0f : 24.0f;
+			toggleAnim_ += (target - toggleAnim_) * (1.0f - expf(-speed * dt));
+			if (fabsf(target - toggleAnim_) < 0.002f) {
+				toggleAnim_ = target;
+			}
+		}
+		toggleLastTime_ = now;
+
+		const float trackW = 50.0f;
+		const float trackH = 28.0f;
+		const float availWidth = bounds_.w - paddingX * 3 - trackW;
+		if (!text_.empty()) {
+			Bounds textBounds(bounds.x + paddingX, bounds.y, availWidth, bounds.h);
+			dc.DrawTextRectSqueeze(dc.GetTheme().uiFont, text_, textBounds, style.fgColor, ALIGN_VCENTER | FLAG_WRAP_TEXT);
+		}
+
+		const float trackX = bounds.x2() - paddingX - trackW;
+		const float trackY = bounds.centerY() - trackH * 0.5f;
+		const Bounds trackBounds(trackX, trackY, trackW, trackH);
+		const uint32_t offTrack = IsEnabled() ? 0xCC48372D : 0x66342A24;
+		const uint32_t onTrack = IsEnabled() ? g_ps5AccentABGR : colorAlpha(g_ps5AccentABGR, 0.45f);
+		const uint32_t trackCol = colorBlend(offTrack, onTrack, toggleAnim_);
+
+		dc.FillRoundRect(Drawable(trackCol), trackBounds, trackH * 0.5f);
+		dc.Draw()->DrawRoundRect(trackBounds, trackH * 0.5f, focused ? 0xE6FFFFFF : 0x3CFFFFFF, RoundRectStyle::OutlineThin, RoundCorners::All);
+
+		const float pad = 3.5f;
+		const float knobR = (trackH - pad * 2.0f) * 0.5f;
+		const float knobX = (trackX + pad + knobR) + ((trackW - (pad + knobR) * 2.0f) * toggleAnim_);
+
+		dc.Flush();
+		dc.BeginNoTex();
+		dc.Draw()->FillCircle(knobX, bounds.centerY() + 1.0f, knobR + 0.8f, 16, 0x48000000);
+		dc.Draw()->FillCircle(knobX, bounds.centerY(), knobR, 16, IsEnabled() ? 0xFFFFFFFF : 0x99CCCCCC);
+		dc.Flush();
+		dc.Begin();
 	}
-	dc.Draw()->DrawImage(image, bounds.x2() - paddingX, bounds.centerY(), 1.0f, style.fgColor, ALIGN_RIGHT | ALIGN_VCENTER);
 	DrawHint(dc, style);
 	dc.SetFontScale(1.0f, 1.0f);
 }
@@ -1978,9 +2049,21 @@ void Slider::Draw(UIContext &dc) {
 	}
 
 	float knobX = ((float)(*value_) - minValue_) / (maxValue_ - minValue_) * (bounds_.w - paddingLeft_ - paddingRight_) + (bounds_.x + paddingLeft_);
-	dc.FillRect(Drawable(sliderColor), Bounds(bounds_.x + paddingLeft_, bounds_.centerY() - 2, knobX - (bounds_.x + paddingLeft_), 4));
-	dc.FillRect(Drawable(0xFF808080), Bounds(knobX, bounds_.centerY() - 2, (bounds_.x + bounds_.w - paddingRight_ - knobX), 4));
-	dc.Draw()->DrawImage(dc.GetTheme().sliderKnob, knobX, bounds_.centerY(), 1.0f, sliderColor, ALIGN_CENTER);
+	const float trackH = 6.0f;
+	const float trackY = bounds_.centerY() - trackH * 0.5f;
+	const Bounds fullTrack(bounds_.x + paddingLeft_, trackY, bounds_.w - paddingLeft_ - paddingRight_, trackH);
+	const Bounds activeTrack(bounds_.x + paddingLeft_, trackY, std::max(trackH, knobX - (bounds_.x + paddingLeft_)), trackH);
+	dc.FillRoundRect(Drawable(0x66FFFFFF), fullTrack, trackH * 0.5f);
+	dc.FillRoundRect(Drawable(g_ps5AccentABGR), activeTrack, trackH * 0.5f);
+	dc.Flush();
+	dc.BeginNoTex();
+	if (dragging_ || focus) {
+		dc.Draw()->FillCircle(knobX, bounds_.centerY(), 14.0f, 18, colorAlpha(g_ps5AccentABGR, 0.35f));
+	}
+	dc.Draw()->FillCircle(knobX, bounds_.centerY() + 1.0f, 10.0f, 18, 0x55000000);
+	dc.Draw()->FillCircle(knobX, bounds_.centerY(), dragging_ ? 10.5f : 9.0f, 18, 0xFFFFFFFF);
+	dc.Flush();
+	dc.Begin();
 	char temp[64];
 	if (showPercent_)
 		snprintf(temp, sizeof(temp), "%d%%", *value_);
@@ -2133,9 +2216,21 @@ void SliderFloat::Draw(UIContext &dc) {
 	}
 
 	float knobX = (*value_ - minValue_) / (maxValue_ - minValue_) * (bounds_.w - paddingLeft_ - paddingRight_) + (bounds_.x + paddingLeft_);
-	dc.FillRect(Drawable(sliderColor), Bounds(bounds_.x + paddingLeft_, bounds_.centerY() - 2, knobX - (bounds_.x + paddingLeft_), 4));
-	dc.FillRect(Drawable(0xFF808080), Bounds(knobX, bounds_.centerY() - 2, (bounds_.x + bounds_.w - paddingRight_ - knobX), 4));
-	dc.Draw()->DrawImage(dc.GetTheme().sliderKnob, knobX, bounds_.centerY(), 1.0f, sliderColor, ALIGN_CENTER);
+	const float trackH = 6.0f;
+	const float trackY = bounds_.centerY() - trackH * 0.5f;
+	const Bounds fullTrack(bounds_.x + paddingLeft_, trackY, bounds_.w - paddingLeft_ - paddingRight_, trackH);
+	const Bounds activeTrack(bounds_.x + paddingLeft_, trackY, std::max(trackH, knobX - (bounds_.x + paddingLeft_)), trackH);
+	dc.FillRoundRect(Drawable(0x66FFFFFF), fullTrack, trackH * 0.5f);
+	dc.FillRoundRect(Drawable(g_ps5AccentABGR), activeTrack, trackH * 0.5f);
+	dc.Flush();
+	dc.BeginNoTex();
+	if (down_ || focus) {
+		dc.Draw()->FillCircle(knobX, bounds_.centerY(), 14.0f, 18, colorAlpha(g_ps5AccentABGR, 0.35f));
+	}
+	dc.Draw()->FillCircle(knobX, bounds_.centerY() + 1.0f, 10.0f, 18, 0x55000000);
+	dc.Draw()->FillCircle(knobX, bounds_.centerY(), down_ ? 10.5f : 9.0f, 18, 0xFFFFFFFF);
+	dc.Flush();
+	dc.Begin();
 	char temp[64];
 	snprintf(temp, sizeof(temp), "%0.2f", *value_);
 	dc.DrawText(dc.GetTheme().uiFont, temp, bounds_.x2() - 22, bounds_.centerY(), sliderColor, ALIGN_CENTER);

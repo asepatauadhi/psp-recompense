@@ -21,6 +21,7 @@
 #include "Core/Util/RecentFiles.h"
 #include "UI/Background.h"
 #include "UI/GameInfoCache.h"
+#include "UI/PS5Style.h"
 
 
 #ifdef _MSC_VER
@@ -361,6 +362,13 @@ private:
 	}
 };
 
+class PS5AmbientAnimation : public Animation {
+public:
+	void Draw(UIContext &dc, double t, float alpha, Lin::Vec3 focus) override {
+		PS5::DrawAmbientBackground(dc, t, alpha, focus);
+	}
+};
+
 // TODO: Add more styles. Remember to add to the enum in ConfigValues.h and the selector in GameSettings too.
 
 static BackgroundAnimation g_CurBackgroundAnimation = BackgroundAnimation::OFF;
@@ -412,6 +420,9 @@ void DrawBackground(UIContext &dc, float alpha, Lin::Vec3 focus) {
 			break;
 		case BackgroundAnimation::FLOATING_SYMBOLS_COLORED:
 			g_Animation.reset(new FloatingSymbolsAnimation(true));
+			break;
+		case BackgroundAnimation::PS5_AMBIENT:
+			g_Animation.reset(new PS5AmbientAnimation());
 			break;
 		default:
 			g_Animation.reset(nullptr);

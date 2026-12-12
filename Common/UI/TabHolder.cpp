@@ -190,7 +190,7 @@ bool TabHolder::SetCurrentTab(int tab, bool skipTween) {
 		if (tween) {
 			return;
 		}
-		tween = new AnchorTranslateTween(0.15f, bezierEaseInOut);
+		tween = new AnchorTranslateTween(0.28f, bezierEaseInOut);
 		tween->Finish.Add([this](EventParams &e) {
 			e.v->SetVisibility(tabs_[currentTab_] == e.v ? V_VISIBLE : V_GONE);
 		});

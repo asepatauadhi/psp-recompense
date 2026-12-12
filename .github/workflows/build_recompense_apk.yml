@@ -1,0 +1,60 @@
+name: Build PSP Recompense APK
+
+on:
+  push:
+    branches: [ "master" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build PSP Recompense (PS5 + X6881 ARM64)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Ensure English-only language asset
+        run: |
+          find assets/lang -mindepth 1 ! -name 'en_US.ini' -delete
+          ls -la assets/lang
+
+      - name: Build NormalOptimized ARM64 APK
+        run: ./gradlew assembleNormalOptimized --stacktrace
+
+      - name: Package APK
+        run: |
+          mkdir -p out_apk
+          APK_PATH=$(find android/build/outputs/apk -name "*.apk" | head -n 1)
+          echo "Built APK: $APK_PATH"
+          cp "$APK_PATH" out_apk/PSP_Recompense_v2.0_PS5_X6881.apk
+          ls -lh out_apk/PSP_Recompense_v2.0_PS5_X6881.apk
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PSP_Recompense_v2.0_PS5_X6881
+          path: out_apk/PSP_Recompense_v2.0_PS5_X6881.apk
+
+      - name: Publish Release Asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.0-recompense
+          name: PSP Recompense v2.0 (PS5 Edition + X6881)
+          body: "PSP Recompense v2.0 — PlayStation 5 UI Rework, Smooth Animations, PS5 Game Launch Splash, Infinix Hot 50 Pro (X6881) Performance Engine, Custom Touch Styles & Presets, English-Only. Credits: Adhi & Original PPSSPP Developers."
+          files: out_apk/PSP_Recompense_v2.0_PS5_X6881.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

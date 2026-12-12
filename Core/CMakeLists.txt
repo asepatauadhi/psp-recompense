@@ -279,6 +279,8 @@ add_library(Core STATIC
 	${CmdLine}
 	${CoreNonLibretro}
 	Config.cpp
+	X6881Optimizer.h
+	X6881Optimizer.cpp
 	Config.h
 	ConfigSettings.cpp
 	ConfigSettings.h

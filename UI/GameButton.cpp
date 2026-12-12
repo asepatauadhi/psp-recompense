@@ -31,6 +31,7 @@
 #include "UI/GameButton.h"
 #include "UI/GameInfoCache.h"
 #include "UI/GamePacker.h"
+#include "UI/PS5Style.h"
 
 
 // Where the text starts in the list.
@@ -256,30 +257,47 @@ void GameButton::Draw(UIContext &dc) {
 		}
 
 		if (iconYOffset) {
-			// Button pressed, move the icon down a bit and reduce the shadow.
+			// Button pressed, subtle PS5 tactile push-in
 			dropsize = 3;
-			iconBounds.y += iconYOffset * 2;
-			overlayBounds.y += iconYOffset * 2;
+			iconBounds.y += iconYOffset;
+			overlayBounds.y += iconYOffset;
 		}
 
-		if (HasFocus()) {
-			dc.Draw()->Flush();
-			dc.RebindTexture();
-			float pulse = sin(time_now_d() * 7.0) * 0.25 + 0.8;
-
-			dc.DrawRectDropShadow(iconBounds, 10.0f, pulse, style.fgColor);
-			dc.Draw()->Flush();
+		// Smooth PlayStation 5 spring scale-up when focused/hovered!
+		const double now = time_now_d();
+		const float targetFocus = (HasFocus() || hovering_) ? 1.0f : 0.0f;
+		if (g_Config.iPS5UISmoothness == 0 || ps5LastDrawTime_ <= 0.0) {
+			ps5FocusAnim_ = targetFocus;
 		} else {
-			dc.Draw()->Flush();
-			dc.RebindTexture();
-			dc.DrawRectDropShadow(iconBounds, 8.0f, 0.7f, 0);
-			dc.Draw()->Flush();
+			float dt = std::clamp((float)(now - ps5LastDrawTime_), 0.0f, 0.05f);
+			ps5FocusAnim_ = PS5::SmoothDamp(ps5FocusAnim_, targetFocus, g_Config.iPS5UISmoothness == 2 ? 14.0f : 22.0f, dt);
+		}
+		ps5LastDrawTime_ = now;
+
+		if (viewMode_ == GameBrowserViewMode::GRID && ps5FocusAnim_ > 0.005f) {
+			float expandX = iconBounds.w * 0.038f * ps5FocusAnim_;
+			float expandY = iconBounds.h * 0.038f * ps5FocusAnim_;
+			iconBounds = iconBounds.Expand(expandX, expandY);
 		}
 
 		dc.Draw()->Flush();
+		dc.RebindTexture();
+		dc.DrawRectDropShadow(iconBounds, 10.0f + 6.0f * ps5FocusAnim_, 0.65f + 0.25f * ps5FocusAnim_, 0x000000);
+		dc.Draw()->Flush();
+
 		dc.GetDrawContext()->BindTexture(0, texture);
 		dc.Draw()->DrawTexRect(iconBounds, 0, 0, 1, 1, 0xFFFFFFFF);
 		dc.Draw()->Flush();
+		dc.RebindTexture();
+
+		// Iconic PlayStation 5 crisp white breathing focus ring around active tile!
+		if (ps5FocusAnim_ > 0.04f) {
+			PS5::DrawFocusGlowRing(dc, iconBounds, 10.0f, now, ps5FocusAnim_);
+			dc.Draw()->Flush();
+		} else if (g_Config.bPS5GlassEffects) {
+			dc.Draw()->DrawRoundRect(iconBounds, 8.0f, 0x26FFFFFF, RoundRectStyle::OutlineThin, RoundCorners::All);
+			dc.Draw()->Flush();
+		}
 	}
 
 	if (viewMode_ == GameBrowserViewMode::GRID) {

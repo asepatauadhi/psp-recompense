@@ -134,6 +134,7 @@ struct PageDef {
 };
 
 static const PageDef pageDefs[] = {
+	{ "GameSettingsRecompense", "PS5 & X6881", "I_GEAR_STAR", nullptr, I18NCat::SYSTEM, &BuildRecompenseSettings, nullptr, true },
 	{ "GameSettingsGeneral", "General", "I_SLIDERS", nullptr, I18NCat::SYSTEM, nullptr, &BuildGeneralSettings },
 	{ "GameSettingsSystem", "System", "I_PSP", "system", I18NCat::SYSTEM, nullptr, &BuildSystemSettings, true },
 	{ "GameSettingsGraphics", "Graphics", "I_DISPLAY", "graphics", I18NCat::GRAPHICS, &BuildGraphicsSettings },
@@ -141,6 +142,7 @@ static const PageDef pageDefs[] = {
 	{ "GameSettingsControls", "Controls", "I_CONTROLLER", "controls", I18NCat::CONTROLS, &BuildControlsSettings, nullptr, true},
 	{ "GameSettingsNetworking", "Networking", "I_WIFI", "network", I18NCat::NETWORKING, &BuildNetworkingSettings },
 	{ "GameSettingsTools", "Tools", "I_TOOLS", "tools", I18NCat::MAINSETTINGS, &BuildToolsSettings, nullptr, true },
+	{ "GameSettingsCredits", "Credits", "I_INFO", nullptr, I18NCat::SYSTEM, &BuildCreditsSettings, nullptr, false },
 	{ "GameSettingsVR", "VR", "I_VR", nullptr, I18NCat::VR, &BuildVRSettings},
 };
 

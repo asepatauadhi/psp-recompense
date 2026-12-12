@@ -105,33 +105,8 @@ GPUBackend GPUBackendFromString(std::string_view backend) {
 }
 
 std::string DefaultLangRegion() {
-	// Unfortunate default.  There's no need to use bFirstRun, since this is only a default.
-	static std::string defaultLangRegion = "en_US";
-	std::string langRegion = System_GetProperty(SYSPROP_LANGREGION);
-	if (!langRegion.empty() && g_i18nrepo.IniExists(langRegion)) {
-		defaultLangRegion = langRegion;
-	} else if (langRegion.length() >= 3) {
-		// Don't give up.  Let's try a fuzzy match - so nl_BE can match nl_NL.
-		IniFile mapping;
-		mapping.LoadFromVFS(g_VFS, "langregion.ini");
-		std::vector<std::string> keys;
-		Section *section = mapping.GetSection("LangRegionNames");
-		if (section) {
-			section->GetKeys(&keys);
-		}
-		for (const std::string &key : keys) {
-			if (startsWithNoCase(key, langRegion)) {
-				// Exact submatch, or different case.  Let's use it.
-				defaultLangRegion = key;
-				break;
-			} else if (startsWithNoCase(key, langRegion.substr(0, 3))) {
-				// Best so far.
-				defaultLangRegion = key;
-			}
-		}
-	}
-
-	return defaultLangRegion;
+	// PSP Recompense is strictly English-only (en_US).
+	return "en_US";
 }
 
 int DefaultDepthRaster() {
@@ -266,7 +241,15 @@ static constexpr const char *autoLoadSaveStateNames[] = { "Off", "Oldest Save", 
 static constexpr const char *uiSoundStyleNames[] = { "PPSSPP", "PSP sounds" };
 static constexpr const char *homeScreenStyleNames[] = { "PPSSPP", "PSP firmware" };
 
-static constexpr const char *backgroundAnimationNames[] = { "No animation", "Floating symbols", "Recent games", "Waves", "Moving background", "Bouncing icon", "Colored floating symbols" };
+static constexpr const char *backgroundAnimationNames[] = { "No animation", "Floating symbols", "Recent games", "Waves", "Moving background", "Bouncing icon", "Colored floating symbols", "PS5 Ambient Stardust" };
+
+static constexpr const char *ps5AccentThemeNames[] = { "PS5 Obsidian Blue", "PS5 Midnight OLED", "PS5 30th Anniversary", "PS5 Spider-Crimson", "PS5 Stellar Gold" };
+static constexpr const char *ps5LaunchAnimNames[] = { "Off", "PlayStation 5 Authentic (2.1s)", "PlayStation 5 Fast (1.1s)", "Classic PSP Firmware PMF" };
+static constexpr const char *ps5SmoothnessNames[] = { "Off", "Fast", "Ultra Smooth (PS5 Spring)" };
+static constexpr const char *x6881PerfProfileNames[] = { "Custom", "X6881 Ultra Smooth (60 FPS)", "X6881 Balanced HD (3x)", "X6881 Extreme FPS (Heavy)", "X6881 Thermal Cooler" };
+static constexpr const char *ps5TelemetryNames[] = { "Off", "Minimal (FPS + Speed)", "Full PS5 Pill (FPS, ms, Bat, Temp)" };
+static constexpr const char *touchButtonAccentNames[] = { "PS5 Blue", "Pure White", "Emerald", "Crimson", "Stellar Gold", "Cosmic Violet", "Electric Cyan" };
+static constexpr const char *touchLayoutPresetNames[] = { "Standard Ergonomic (PS5)", "4-Finger Claw Pro", "Fighting Arcade", "Racing & Driving", "RPG Relaxed", "Gamepad Minimal" };
 
 static constexpr const char *notificationPosNames[] = { "None", "Bottom Left", "Bottom Center", "Bottom Right", "Top Left", "Top Center", "Top Right", "Center Left", "Center Right" };
 
@@ -356,7 +339,7 @@ static constexpr ConfigSetting generalSettings[] = {
 	ConfigSetting("CurrentDirectory", SETTING(g_Config, currentDirectory), "", CfgFlag::DEFAULT),
 	ConfigSetting("ShowDebuggerOnLoad", SETTING(g_Config, bShowDebuggerOnLoad), false, CfgFlag::DEFAULT),
 	ConfigSetting("ShowImDebugger", SETTING(g_Config, bShowImDebugger), false, CfgFlag::DONT_SAVE),
-	ConfigSetting("CheckForNewVersion", SETTING(g_Config, bCheckForNewVersion), true, CfgFlag::DEFAULT)
+	ConfigSetting("CheckForNewVersion", SETTING(g_Config, bCheckForNewVersion), false, CfgFlag::DEFAULT)
 		.Label(I18NCat::SYSTEM, "VersionCheck", "Check for new versions of PPSSPP").OnChanged(&OnCheckForNewVersionChanged),
 #if PPSSPP_PLATFORM(WINDOWS) && PPSSPP_ARCH(X86)
 	ConfigSetting("Wow64WarningDismissed", SETTING(g_Config, bWow64WarningDismissed), false, CfgFlag::DEFAULT),
@@ -366,7 +349,7 @@ static constexpr ConfigSetting generalSettings[] = {
 		.Label(I18NCat::SYSTEM, "Low-latency CPU timing"),
 	ConfigSetting("DiscordRichPresence", SETTING(g_Config, bDiscordRichPresence), false, CfgFlag::DEFAULT)
 		.Label(I18NCat::NETWORKING, "Send Discord Presence information"),
-	ConfigSetting("UISound", SETTING(g_Config, bUISound), false, CfgFlag::DEFAULT)
+	ConfigSetting("UISound", SETTING(g_Config, bUISound), true, CfgFlag::DEFAULT)
 		.Label(I18NCat::AUDIO, "UI sound"),
 	ConfigSetting("UISoundTheme", SETTING(g_Config, iUISoundStyle), (int)UISoundStyle::BUILTIN, CfgFlag::DEFAULT)
 		.Label(I18NCat::AUDIO, "UI sound theme").Choices(uiSoundStyleNames),
@@ -475,7 +458,7 @@ static constexpr ConfigSetting generalSettings[] = {
 	ConfigSetting("ScreenRotation", SETTING(g_Config, iScreenRotation), ROTATION_AUTO, CfgFlag::DEFAULT),
 #endif
 
-	ConfigSetting("BackgroundAnimation", SETTING(g_Config, iBackgroundAnimation), (int)BackgroundAnimation::WAVE, CfgFlag::DEFAULT)
+	ConfigSetting("BackgroundAnimation", SETTING(g_Config, iBackgroundAnimation), (int)BackgroundAnimation::PS5_AMBIENT, CfgFlag::DEFAULT)
 		.Label(I18NCat::SYSTEM, "UI background animation").Choices(backgroundAnimationNames),
 	ConfigSetting("TransparentBackground", SETTING(g_Config, bTransparentBackground), true, CfgFlag::DEFAULT)
 		.Label(I18NCat::SYSTEM, "Transparent UI background"),
@@ -518,7 +501,7 @@ static constexpr ConfigSetting generalSettings[] = {
 	ConfigSetting("MemStickInserted", SETTING(g_Config, bMemStickInserted), true, CfgFlag::PER_GAME | CfgFlag::REPORT)
 		.Label(I18NCat::SYSTEM, "Memory Stick inserted"),
 	ConfigSetting("LoadPlugins", SETTING(g_Config, bLoadPlugins), true, CfgFlag::PER_GAME),
-	ConfigSetting("NotificationPos", SETTING(g_Config, iNotificationPos), (int)ScreenEdgePosition::TOP_CENTER, CfgFlag::DEFAULT)
+	ConfigSetting("NotificationPos", SETTING(g_Config, iNotificationPos), (int)ScreenEdgePosition::TOP_RIGHT, CfgFlag::DEFAULT)
 		.Label(I18NCat::SYSTEM, "Notification screen position").Choices(notificationPosNames, -1),
 
 	ConfigSetting("IgnoreCompatSettings", SETTING(g_Config, sIgnoreCompatSettings), "", CfgFlag::PER_GAME | CfgFlag::REPORT),
@@ -1319,10 +1302,10 @@ static constexpr ConfigSetting touchControlSettings[] = {
 		.Label(I18NCat::CONTROLS, "Hide touch analog stick background circle"),
 };
 
-static constexpr const char *touchButtonStyleNames[] = { "Classic", "Thin borders", "Glowing borders" };
+static constexpr const char *touchButtonStyleNames[] = { "Classic", "Thin borders", "Glowing borders", "PS5 DualSense Glass", "PS5 Midnight Stealth", "Classic PSP Colored", "Cyber Neon Glow" };
 
 static constexpr ConfigSetting controlSettings[] = {
-	ConfigSetting("HapticFeedback", SETTING(g_Config, bHapticFeedback), false, CfgFlag::PER_GAME)
+	ConfigSetting("HapticFeedback", SETTING(g_Config, bHapticFeedback), true, CfgFlag::PER_GAME)
 		.Label(I18NCat::CONTROLS, "HapticFeedback", "Haptic Feedback (vibration)"),
 	
 #if PPSSPP_PLATFORM(WINDOWS)
@@ -1371,8 +1354,14 @@ static constexpr ConfigSetting controlSettings[] = {
 		.Label(I18NCat::CONTROLS, "Disable D-Pad diagonals (4-way touch)"),
 	ConfigSetting("GamepadOnlyFocused", SETTING(g_Config, bGamepadOnlyFocused), false, CfgFlag::PER_GAME)
 		.Label(I18NCat::CONTROLS, "Ignore gamepads when not focused"),
-	ConfigSetting("TouchButtonStyle", SETTING(g_Config, iTouchButtonStyle), 1, CfgFlag::PER_GAME)
+	ConfigSetting("TouchButtonStyle", SETTING(g_Config, iTouchButtonStyle), 3, CfgFlag::PER_GAME)
 		.Label(I18NCat::CONTROLS, "Button style").Choices(touchButtonStyleNames),
+	ConfigSetting("TouchButtonAccent", SETTING(g_Config, iTouchButtonAccent), 0, CfgFlag::PER_GAME)
+		.Label(I18NCat::CONTROLS, "TouchButtonAccent", "Button accent color").Choices(touchButtonAccentNames),
+	ConfigSetting("TouchButtonGlow", SETTING(g_Config, bTouchButtonGlow), true, CfgFlag::PER_GAME)
+		.Label(I18NCat::CONTROLS, "TouchButtonGlow", "PS5 button glow effect"),
+	ConfigSetting("TouchLayoutPreset", SETTING(g_Config, iTouchLayoutPreset), 0, CfgFlag::PER_GAME)
+		.Label(I18NCat::CONTROLS, "TouchLayoutPreset", "Control layout preset").Choices(touchLayoutPresetNames),
 	ConfigSetting("TouchButtonOpacity", SETTING(g_Config, iTouchButtonOpacity), 65, CfgFlag::PER_GAME)
 		.Label(I18NCat::CONTROLS, "Button Opacity").Range(0, 100).Units("%"),
 	ConfigSetting("TouchButtonHideSeconds", SETTING(g_Config, iTouchButtonHideSeconds), 8, CfgFlag::PER_GAME)
@@ -1596,7 +1585,47 @@ static constexpr ConfigSetting upgradeSettings[] = {
 };
 
 static constexpr ConfigSetting themeSettings[] = {
-	ConfigSetting("ThemeName", SETTING(g_Config, sThemeName), "Default", CfgFlag::DEFAULT),
+	ConfigSetting("ThemeName", SETTING(g_Config, sThemeName), "PS5 Obsidian Blue", CfgFlag::DEFAULT),
+};
+
+static constexpr ConfigSetting recompenseSettings[] = {
+	ConfigSetting("PS5AccentTheme", SETTING(g_Config, iPS5AccentTheme), 0, CfgFlag::DEFAULT)
+		.Label(I18NCat::SYSTEM, "PS5AccentTheme", "PS5 color theme").Choices(ps5AccentThemeNames),
+	ConfigSetting("PS5GameLaunchAnim", SETTING(g_Config, iPS5GameLaunchAnim), (int)PS5LaunchAnimMode::PS5_AUTHENTIC, CfgFlag::DEFAULT)
+		.Label(I18NCat::SYSTEM, "PS5GameLaunchAnim", "Game launch animation").Choices(ps5LaunchAnimNames),
+	ConfigSetting("PS5UISmoothness", SETTING(g_Config, iPS5UISmoothness), 2, CfgFlag::DEFAULT)
+		.Label(I18NCat::SYSTEM, "PS5UISmoothness", "UI animations & transitions").Choices(ps5SmoothnessNames),
+	ConfigSetting("PS5AmbientParticles", SETTING(g_Config, bPS5AmbientParticles), true, CfgFlag::DEFAULT)
+		.Label(I18NCat::SYSTEM, "PS5AmbientParticles", "PS5 ambient stardust particles"),
+	ConfigSetting("PS5HomeGameBackdrop", SETTING(g_Config, bPS5HomeGameBackdrop), true, CfgFlag::DEFAULT)
+		.Label(I18NCat::SYSTEM, "PS5HomeGameBackdrop", "Full-bleed dynamic game artwork"),
+	ConfigSetting("PS5GlassEffects", SETTING(g_Config, bPS5GlassEffects), true, CfgFlag::DEFAULT)
+		.Label(I18NCat::SYSTEM, "PS5GlassEffects", "PS5 frosted glass cards & focus glow"),
+	ConfigSetting("PS5WelcomeChime", SETTING(g_Config, bPS5WelcomeChime), true, CfgFlag::DEFAULT)
+		.Label(I18NCat::SYSTEM, "PS5WelcomeChime", "PS5 game launch sound effect"),
+	ConfigSetting("PS5UIHaptics", SETTING(g_Config, bPS5UIHaptics), true, CfgFlag::DEFAULT)
+		.Label(I18NCat::SYSTEM, "PS5UIHaptics", "Subtle UI haptic feedback"),
+
+	ConfigSetting("X6881PerfFixes", SETTING(g_Config, bX6881PerfFixes), true, CfgFlag::DEFAULT)
+		.Label(I18NCat::SYSTEM, "X6881PerfFixes", "Performance fixes for Infinix Hot 50 Pro (X6881)"),
+	ConfigSetting("X6881PerfProfile", SETTING(g_Config, iX6881PerfProfile), (int)X6881PerfProfile::ULTRA_SMOOTH, CfgFlag::DEFAULT)
+		.Label(I18NCat::SYSTEM, "X6881PerfProfile", "X6881 performance profile").Choices(x6881PerfProfileNames),
+	ConfigSetting("X6881BigCorePinning", SETTING(g_Config, bX6881BigCorePinning), true, CfgFlag::DEFAULT)
+		.Label(I18NCat::SYSTEM, "X6881BigCorePinning", "Cortex-A76 big-core thread pinning"),
+	ConfigSetting("X6881ADPFBoost", SETTING(g_Config, bX6881ADPFBoost), true, CfgFlag::DEFAULT)
+		.Label(I18NCat::SYSTEM, "X6881ADPFBoost", "MediaTek Helio G100 ADPF scheduler boost"),
+	ConfigSetting("X6881SmartRefreshRate", SETTING(g_Config, bX6881SmartRefreshRate), true, CfgFlag::DEFAULT)
+		.Label(I18NCat::SYSTEM, "X6881SmartRefreshRate", "Smart 120Hz menu / 60Hz game cadence"),
+	ConfigSetting("X6881AutoApplied", SETTING(g_Config, bX6881AutoApplied), false, CfgFlag::DEFAULT),
+
+	ConfigSetting("PS5TelemetryHUD", SETTING(g_Config, iPS5TelemetryHUD), (int)PS5TelemetryMode::MINIMAL, CfgFlag::PER_GAME)
+		.Label(I18NCat::SYSTEM, "PS5TelemetryHUD", "PS5 live performance HUD").Choices(ps5TelemetryNames),
+	ConfigSetting("AutoSaveOnExit", SETTING(g_Config, bAutoSaveOnExit), true, CfgFlag::PER_GAME)
+		.Label(I18NCat::SYSTEM, "AutoSaveOnExit", "Auto-save state on exit"),
+	ConfigSetting("AmoledVividBoost", SETTING(g_Config, bAmoledVividBoost), false, CfgFlag::PER_GAME)
+		.Label(I18NCat::SYSTEM, "AmoledVividBoost", "AMOLED vivid display color boost"),
+	ConfigSetting("QuickPauseOverlay", SETTING(g_Config, bQuickPauseOverlay), true, CfgFlag::DEFAULT)
+		.Label(I18NCat::SYSTEM, "QuickPauseOverlay", "PS5 Control Center quick actions in Pause"),
 };
 
 static constexpr ConfigSetting vrSettings[] = {
@@ -1646,6 +1675,7 @@ static const ConfigSectionMeta g_sectionMeta[] = {
 	{ &g_Config, debuggerSettings, ARRAY_SIZE(debuggerSettings), "Debugger" },
 	{ &g_Config, jitSettings, ARRAY_SIZE(jitSettings), "JIT" },
 	{ &g_Config, themeSettings, ARRAY_SIZE(themeSettings), "Theme" },
+	{ &g_Config, recompenseSettings, ARRAY_SIZE(recompenseSettings), "PSPRecompense" },
 	{ &g_Config, vrSettings, ARRAY_SIZE(vrSettings), "VR" },
 	{ &g_Config, achievementSettings, ARRAY_SIZE(achievementSettings), "Achievements" },
 	{ &g_Config, upgradeSettings, ARRAY_SIZE(upgradeSettings), "Upgrade" },

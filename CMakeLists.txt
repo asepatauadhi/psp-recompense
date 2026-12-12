@@ -497,6 +497,10 @@ if(X86_64)
 endif()
 if(ARM64)
 	message("Generating for ARMv8, ${CMAKE_BUILD_TYPE}")
+	if(ANDROID)
+		# Schedule ARM64 instructions optimally for Infinix Hot 50 Pro (Helio G100 Cortex-A76) while keeping 100% ARMv8-A compatibility.
+		add_compile_options(-mtune=cortex-a76)
+	endif()
 endif()
 
 if(NOT MSVC)

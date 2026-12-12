@@ -35,6 +35,8 @@
 
 #include "UI/DevScreens.h"
 #include "UI/DebugOverlay.h"
+#include "UI/PS5Style.h"
+#include "Core/X6881Optimizer.h"
 
 // For std::max
 #include <algorithm>
@@ -608,20 +610,61 @@ void DrawFPS(UIContext *ctx, const Bounds &bounds) {
 	char temp[256];
 	StringWriter w(temp);
 
+	const auto hudMode = (PS5TelemetryMode)g_Config.iPS5TelemetryHUD;
+	const float speedPct = vps / ((g_Config.iDisplayRefreshRate / 60.0f * 59.94f) / 100.0f);
+
+	if (hudMode != PS5TelemetryMode::OFF) {
+		if (hudMode == PS5TelemetryMode::FULL_PILL) {
+			float frameMs = actual_fps > 1.0f ? (1000.0f / actual_fps) : 0.0f;
+			w.F("%.0f FPS  •  %.1fms  •  %.0f%%", actual_fps, frameMs, speedPct);
+			if (System_GetPropertyBool(SYSPROP_CAN_READ_BATTERY_PERCENTAGE)) {
+				int bat = System_GetPropertyInt(SYSPROP_BATTERY_PERCENTAGE);
+				if (bat >= 0) w.F("  •  %d%%", bat);
+			}
+			float tempC = X6881::GetBatteryTempC();
+			if (tempC > 0.0f) {
+				w.F("  •  %.1fC", tempC);
+			}
+			if (g_Config.bX6881PerfFixes) {
+				w.F("  •  X6881");
+			}
+		} else {
+			w.F("%.0f FPS  •  %.0f%%", actual_fps, speedPct);
+			if (g_Config.bX6881PerfFixes) {
+				w.F("  •  X6881");
+			}
+		}
+
+		ctx->Flush();
+		float tw = 0.0f, th = 0.0f;
+		ctx->MeasureText(ctx->GetTheme().uiFontTiny, 1.0f, 1.0f, w.as_view(), &tw, &th, 0);
+		const float pillW = tw + 24.0f;
+		const float pillH = 26.0f;
+		const Bounds pill(bounds.x2() - pillW - 14.0f, bounds.y + 8.0f, pillW, pillH);
+		const PS5::Palette &pal = PS5::GetPalette();
+
+		ctx->FillRoundRect(UI::Drawable(colorAlpha(pal.glassFill, 0.80f)), pill, pillH * 0.5f);
+		ctx->Draw()->DrawRoundRect(pill, pillH * 0.5f, 0x38FFFFFF, RoundRectStyle::OutlineThin, RoundCorners::All);
+		// Color-code FPS status: crisp white/emerald when smooth, warm amber when dipping
+		uint32_t textCol = (speedPct >= 95.0f) ? 0xFFFFFFFF : (speedPct >= 75.0f ? 0xFF7AE8FF : 0xFF6B6BFF);
+		ctx->DrawText(ctx->GetTheme().uiFontTiny, w.as_view(), pill.centerX(), pill.centerY(), textCol, ALIGN_CENTER);
+		ctx->Flush();
+		ctx->RebindTexture();
+		return;
+	}
+
 	if ((g_Config.iShowStatusFlags & ((int)ShowStatusFlags::FPS_COUNTER | (int)ShowStatusFlags::SPEED_COUNTER)) == ((int)ShowStatusFlags::FPS_COUNTER | (int)ShowStatusFlags::SPEED_COUNTER)) {
-		// Both at the same time gets a shorter formulation.
-		w.F("%0.0f/%0.0f (%0.1f%%)", actual_fps, fps, vps / ((g_Config.iDisplayRefreshRate / 60.0f * 59.94f) / 100.0f));
+		w.F("%0.0f/%0.0f (%0.1f%%)", actual_fps, fps, speedPct);
 	} else {
 		if (g_Config.iShowStatusFlags & (int)ShowStatusFlags::FPS_COUNTER) {
 			w.F("FPS: %0.1f", actual_fps);
 		} else if (g_Config.iShowStatusFlags & (int)ShowStatusFlags::SPEED_COUNTER) {
-			w.F("Speed: %0.1f%%", vps / ((g_Config.iDisplayRefreshRate / 60.0f * 59.94f) / 100.0f));
+			w.F("Speed: %0.1f%%", speedPct);
 		}
 	}
 	if (System_GetPropertyBool(SYSPROP_CAN_READ_BATTERY_PERCENTAGE)) {
 		if (g_Config.iShowStatusFlags & (int)ShowStatusFlags::BATTERY_PERCENT) {
 			const int percentage = System_GetPropertyInt(SYSPROP_BATTERY_PERCENTAGE);
-			// Just plain append battery. Add linebreak? Nothing without a battery.
 			if (percentage >= 0) {
 				w.F(" Battery: %d%%", percentage);
 			}

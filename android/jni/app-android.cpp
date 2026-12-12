@@ -116,6 +116,7 @@ struct JNIEnv {};
 
 #include "app-android.h"
 #include "android/jni/PerformanceHint.h"
+#include "Core/X6881Optimizer.h"
 
 AndroidAudioState *g_audioState;
 
@@ -1716,7 +1717,14 @@ extern "C" jint JNICALL Java_org_ppsspp_ppsspp_NativeApp_getDesiredBackbufferHei
 }
 
 extern "C" jint JNICALL Java_org_ppsspp_ppsspp_NativeApp_getDisplayFramerateMode(JNIEnv *, jclass) {
+	if (g_Config.iDisplayFramerateMode == 0 && g_Config.bX6881PerfFixes && g_Config.bX6881SmartRefreshRate) {
+		return 2; // FIXED_SOURCE: exact 60Hz integer cadence on 120Hz Infinix Hot 50 Pro AMOLED
+	}
 	return g_Config.iDisplayFramerateMode;
+}
+
+extern "C" void JNICALL Java_org_ppsspp_ppsspp_NativeApp_setBatteryTempTenthsC(JNIEnv *, jclass, jint tenthsC) {
+	X6881::SetBatteryTempTenthsC(tenthsC);
 }
 
 std::vector<std::string> System_GetCameraDeviceList() {
@@ -1887,6 +1895,7 @@ static void RenderLoopThread(ANativeWindow *wnd, GraphicsContext *graphicsContex
 	}
 
 	renderer_inited = true;
+	X6881::ApplyEmuThreadOptimizations();
 	// The frame callback runs on the emu thread, which with OpenGL isn't this one.
 	PerformanceHintSession perfHint;
 	const auto frame = [&perfHint](GraphicsContext *graphicsContext) {

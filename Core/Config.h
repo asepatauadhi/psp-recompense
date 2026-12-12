@@ -549,8 +549,33 @@ public:
 
 	// Control Style
 	int iTouchButtonStyle;
+	int iTouchButtonAccent;
+	bool bTouchButtonGlow;
+	int iTouchLayoutPreset;
 	int iTouchButtonOpacity;
 	int iTouchButtonHideSeconds;
+
+	// PSP Recompense — PlayStation 5 UI, Animations, X6881 Engine & QoL
+	int iPS5AccentTheme;
+	int iPS5GameLaunchAnim;
+	int iPS5UISmoothness;
+	bool bPS5AmbientParticles;
+	bool bPS5HomeGameBackdrop;
+	bool bPS5GlassEffects;
+	bool bPS5WelcomeChime;
+	bool bPS5UIHaptics;
+
+	bool bX6881PerfFixes;
+	int iX6881PerfProfile;
+	bool bX6881BigCorePinning;
+	bool bX6881ADPFBoost;
+	bool bX6881SmartRefreshRate;
+	bool bX6881AutoApplied;
+
+	int iPS5TelemetryHUD;
+	bool bAutoSaveOnExit;
+	bool bAmoledVividBoost;
+	bool bQuickPauseOverlay;
 
 	// Snap touch control position
 	bool bTouchSnapToGrid;

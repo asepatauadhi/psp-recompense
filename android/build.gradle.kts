@@ -21,7 +21,7 @@ fun ProviderFactory.git(vararg args: String): String {
 }
 
 val gitTag = providers.git("describe", "--tags", "--match", "v*", "--abbrev=0")
-	.ifEmpty { "v0.0.0" }
+	.ifEmpty { "v2.0.0" }
 val commitsSinceTag = providers.git(
 	"rev-list", "$gitTag..HEAD", "--count"
 ).toIntOrNull() ?: 0
@@ -193,7 +193,7 @@ android {
 	productFlavors {
 		create("normal") {
 			isDefault = true
-			applicationId = "org.ppsspp.ppsspp"
+			applicationId = "org.ppsspp.recompense"
 			dimension = "variant"
 			externalNativeBuild {
 				cmake {
@@ -207,8 +207,7 @@ android {
 				}
 			}
 			ndk {
-				abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86_64"))
-				// debugSymbolLevel = "FULL"  // These don't actually help much in the Google Play crash report. We do still have symbols locally.
+				abiFilters.addAll(listOf("arm64-v8a"))
 			}
 		}
 		create("gold") {

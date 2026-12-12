@@ -67,6 +67,7 @@ protected:
 	void CreateMainButtons(UI::LinearLayout *parent, bool vertical);
 
 	void DrawBackground(UIContext &dc) override;
+	void DrawForeground(UIContext &dc) override;
 	void update() override;
 	void sendMessage(UIMessage message, const char *value) override;
 	void dialogFinished(const Screen *dialog, DialogResult result) override;

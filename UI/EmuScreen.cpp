@@ -88,6 +88,7 @@ using namespace std::placeholders;
 #include "UI/EmuScreen.h"
 #include "UI/ImposeHome.h"
 #include "UI/GameBootAnimation.h"
+#include "Core/X6881Optimizer.h"
 #include "UI/DevScreens.h"
 #include "UI/GameInfoCache.h"
 #include "Core/Util/DarwinFileSystemServices.h"
@@ -245,11 +246,12 @@ void EmuScreen::ProcessGameBoot(const Path &filename) {
 	}
 
 	if (readyToFinishBoot_) {
-		if (gameBoot_ && gameBoot_->IsPlaying()) {
-			// The game waits for the PSP's intro to finish, as on a PSP.
+		if (gameBoot_ && gameBoot_->IsPlaying() && !gameBoot_->IsFadingOut()) {
+			// Wait for the main PS5 key-art reveal beat, then start live game underneath during dissolve!
 			return;
 		}
 		// Finish booting.
+		X6881::ApplyEmuThreadOptimizations();
 		bootComplete();
 		readyToFinishBoot_ = false;
 		return;
@@ -347,15 +349,15 @@ void EmuScreen::ProcessGameBoot(const Path &filename) {
 		g_OSD.Show(OSDType::MESSAGE_INFO, ApplySafeSubstitutions("%1: %2", co->T("Tilt control"), di->T("Enabled")), "", "I_CONTROLLER", 2.5f, "tilt");
 	}
 
-	// The PSP's game start intro, while the game boots: for games not started from the XMB (which
-	// plays it itself), not the XMB itself, and not on a reset.
-	if (g_Config.bGameBootAnimation && !bootIsReset_ && !launchedFromVSH_ && vshmainArgs_.empty() &&
+	// PlayStation 5 game launch splash animation (or classic PSP firmware gameboot.pmf).
+	const bool wantLaunchAnim = g_Config.iPS5GameLaunchAnim != (int)PS5LaunchAnimMode::OFF || g_Config.bGameBootAnimation;
+	if (wantLaunchAnim && !bootIsReset_ && !launchedFromVSH_ && vshmainArgs_.empty() &&
 		!equalsNoCase(filename.GetFilename(), "vshmain.prx") && filename.GetFileExtension() != ".ppdmp" &&
 		GameBootAnimation::Available()) {
 		if (!gameBoot_) {
 			gameBoot_ = std::make_unique<GameBootAnimation>();
 		}
-		gameBoot_->Start();
+		gameBoot_->Start(filename);
 	}
 
 	currentMIPS = &mipsr4k;
@@ -2205,7 +2207,7 @@ bool EmuScreen::hasVisibleUI() {
 	// Regular but uncommon UI.
 	if (saveStatePreview_->GetVisibility() != UI::V_GONE || loadingSpinner_->GetVisibility() == UI::V_VISIBLE || saveStateSpinner_->GetVisibility() == UI::V_VISIBLE)
 		return true;
-	if (!g_OSD.IsEmpty() || g_Config.bShowTouchControls || g_Config.iShowStatusFlags != 0)
+	if (!g_OSD.IsEmpty() || g_Config.bShowTouchControls || g_Config.iShowStatusFlags != 0 || g_Config.iPS5TelemetryHUD != (int)PS5TelemetryMode::OFF)
 		return true;
 	DisplayLayoutConfig &config = g_Config.GetDisplayLayoutConfig(GetDeviceOrientation());
 	if (config.bEnableCardboardVR || g_Config.bEnableNetworkChat)
@@ -2252,7 +2254,7 @@ void EmuScreen::renderUI() {
 		if ((DebugOverlay)g_Config.iDebugOverlay == DebugOverlay::CONTROL) {
 			DrawControlMapperOverlay(ctx, ctx->GetLayoutBounds(ViewLayoutMode::ApplyInsets, UseImmersiveMode()), g_controlMapper);
 		}
-		if (g_Config.iShowStatusFlags) {
+		if (g_Config.iShowStatusFlags || g_Config.iPS5TelemetryHUD != (int)PS5TelemetryMode::OFF) {
 			// Top right, so it can't skip the side insets like the controls can.
 			DrawFPS(ctx, ctx->GetLayoutBounds(ViewLayoutMode::ApplyInsets, UseImmersiveMode()));
 		}

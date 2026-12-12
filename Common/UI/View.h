@@ -1029,6 +1029,8 @@ protected:
 	std::string text_;
 	std::string smallText_;
 	ImageID imageID_;
+	float toggleAnim_ = -1.0f;
+	double toggleLastTime_ = 0.0;
 };
 
 class RadioButton : public ClickableItem {

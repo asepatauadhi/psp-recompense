@@ -32,6 +32,7 @@
 #include "UI/Settings/MainSettingsPages.h"
 #include "UI/TiltAnalogSettingsScreen.h"
 #include "UI/TouchControlLayoutScreen.h"
+#include "UI/TouchPresets.h"
 
 void BuildControlsSettings(SettingsPage *page) {
 	using namespace UI;
@@ -91,6 +92,29 @@ void BuildControlsSettings(SettingsPage *page) {
 		}).Enabled(&g_Config.bShowTouchControls);
 
 		page->Setting(&g_Config.iTouchButtonStyle).Enabled(&g_Config.bShowTouchControls);
+		page->Setting(&g_Config.iTouchButtonAccent).Enabled(&g_Config.bShowTouchControls);
+		page->Setting(&g_Config.bTouchButtonGlow).Enabled(&g_Config.bShowTouchControls);
+		page->Setting(&g_Config.iTouchLayoutPreset).Enabled(&g_Config.bShowTouchControls).OnChange([](UI::EventParams &) {
+			const DeviceOrientation orientation = g_display.GetDeviceOrientation();
+			TouchControlConfig &cfg = g_Config.GetTouchControlsConfig(orientation);
+			TouchPresets::ApplyPreset(&cfg, (TouchLayoutPreset)g_Config.iTouchLayoutPreset, orientation, g_display.dp_xres, g_display.dp_yres, true);
+		});
+		page->Choice(SettingText::Raw("Save Current Layout to Custom Slot 1"), ImageID("I_FILE_SAVE")).Enabled(&g_Config.bShowTouchControls).OnClick([](UI::EventParams &) {
+			const DeviceOrientation orientation = g_display.GetDeviceOrientation();
+			TouchPresets::SaveCustomSlot(g_Config.GetTouchControlsConfig(orientation), orientation, 1);
+		});
+		page->Choice(SettingText::Raw("Load Custom Layout Slot 1"), ImageID("I_FOLDER_OPEN")).Enabled(&g_Config.bShowTouchControls).OnClick([](UI::EventParams &) {
+			const DeviceOrientation orientation = g_display.GetDeviceOrientation();
+			TouchPresets::LoadCustomSlot(&g_Config.GetTouchControlsConfig(orientation), orientation, 1);
+		});
+		page->Choice(SettingText::Raw("Save Current Layout to Custom Slot 2"), ImageID("I_FILE_SAVE")).Enabled(&g_Config.bShowTouchControls).OnClick([](UI::EventParams &) {
+			const DeviceOrientation orientation = g_display.GetDeviceOrientation();
+			TouchPresets::SaveCustomSlot(g_Config.GetTouchControlsConfig(orientation), orientation, 2);
+		});
+		page->Choice(SettingText::Raw("Load Custom Layout Slot 2"), ImageID("I_FOLDER_OPEN")).Enabled(&g_Config.bShowTouchControls).OnClick([](UI::EventParams &) {
+			const DeviceOrientation orientation = g_display.GetDeviceOrientation();
+			TouchPresets::LoadCustomSlot(&g_Config.GetTouchControlsConfig(orientation), orientation, 2);
+		});
 
 		page->Setting(&g_Config.iTouchButtonOpacity).Enabled(&g_Config.bShowTouchControls);
 		page->Setting(&g_Config.iTouchButtonHideSeconds).Enabled(&g_Config.bShowTouchControls);

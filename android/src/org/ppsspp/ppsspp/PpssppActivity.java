@@ -923,6 +923,20 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 		}
 		updateSustainedPerformanceMode();
 		updateSystemUiVisibility();
+		updateBatteryTempTelemetry();
+	}
+
+	private void updateBatteryTempTelemetry() {
+		try {
+			android.content.Intent batteryIntent = registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+			if (batteryIntent != null) {
+				int temp = batteryIntent.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1);
+				if (temp > 0) {
+					NativeApp.setBatteryTempTenthsC(temp);
+				}
+			}
+		} catch (Exception ignored) {
+		}
 	}
 
 	private void applyFrameRate(Surface surface, float frameRateHz) {
@@ -1403,6 +1417,7 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 
 		updateSustainedPerformanceMode();
 		updateSystemUiVisibility();
+		updateBatteryTempTelemetry();
 
 		// OK, config should be initialized, we can query for screen rotation.
 		updateScreenRotation("onResume");

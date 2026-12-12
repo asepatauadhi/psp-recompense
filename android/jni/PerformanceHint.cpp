@@ -20,6 +20,7 @@
 #include <unistd.h>
 
 #include "Common/Log.h"
+#include "Core/Config.h"
 #include "android/jni/PerformanceHint.h"
 
 struct APerformanceHintManager;
@@ -82,7 +83,9 @@ void PerformanceHintSession::ReportFrame() {
 		const HintApi *api = GetApi();
 		APerformanceHintManager *manager = api ? api->getManager() : nullptr;
 		const int32_t tid = gettid();
-		session_ = manager ? api->createSession(manager, &tid, 1, TARGET_WORK_NS) : nullptr;
+		// X6881 Helio G100 ADPF Boost: tighter 6.5ms target encourages MediaTek EAS to stay on 2.2GHz A76 cores!
+		const int64_t targetNs = (g_Config.bX6881PerfFixes && g_Config.bX6881ADPFBoost) ? 6500000LL : TARGET_WORK_NS;
+		session_ = manager ? api->createSession(manager, &tid, 1, targetNs) : nullptr;
 		if (!session_) {
 			INFO_LOG(Log::System, "Performance hint sessions not available");
 			failed_ = true;

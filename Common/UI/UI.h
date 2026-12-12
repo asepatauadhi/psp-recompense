@@ -37,6 +37,14 @@ struct Atlas;
 // TODO: One should probably pass it in through UIInit.
 extern DrawBuffer ui_draw2d;
 
+namespace UI {
+// Runtime PlayStation 5 visual/animation state synced from Config (avoids Common -> Core dependency).
+extern int g_ps5SmoothMode;      // 0 = Off, 1 = Fast, 2 = Ultra Smooth PS5 Spring
+extern bool g_ps5GlassEffects;   // Frosted glass borders & glowing white PS5 focus rings
+extern bool g_ps5UIHaptics;      // Subtle tactile click feedback on UI taps
+extern uint32_t g_ps5AccentABGR; // Active PS5 accent color (ABGR)
+}
+
 // TODO: These don't really belong here.
 
 // Implement this interface to style your lists

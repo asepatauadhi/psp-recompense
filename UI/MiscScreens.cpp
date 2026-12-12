@@ -563,8 +563,7 @@ private:
 };
 
 std::string_view CreditsScreen::GetTitle() const {
-	auto mm = GetI18NCategory(I18NCat::MAINMENU);
-	return mm->T("About PPSSPP");
+	return "About PSP Recompense";
 }
 
 void CreditsScreen::CreateDialogViews(UI::ViewGroup *parent) {
@@ -684,16 +683,22 @@ void CreditsScroller::Draw(UIContext &dc) {
 	specialthankssolarmystic += ')';
 
 	std::string_view credits[] = {
-		System_GetPropertyBool(SYSPROP_APP_GOLD) ? "PPSSPP Gold" : "PPSSPP",
+		"PSP Recompense",
+		"PlayStation 5 Edition  •  X6881 Engine",
 		"",
+		"Mod Created & Reworked by",
+		"Adhi",
+		"(PS5 UI, Smooth Animations, PS5 Launch, X6881 Fixes, Custom Controls & QoL)",
+		"",
+		"",
+		"Based on PPSSPP v2.0",
 		cr->T("title", "A fast and portable PSP emulator"),
 		"",
-		"",
-		cr->T("created", "Created by"),
+		cr->T("created", "Original PPSSPP Created by"),
 		"Henrik Rydg\xc3\xa5rd",
 		"",
 		"",
-		cr->T("contributors", "Contributors:"),
+		cr->T("contributors", "Original PPSSPP Contributors:"),
 		"unknownbrackets",
 		"oioitff",
 		"xsacha",

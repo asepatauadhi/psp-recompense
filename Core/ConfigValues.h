@@ -251,6 +251,37 @@ enum class BackgroundAnimation {
 	MOVING_BACKGROUND = 4,
 	BOUNCING_ICON = 5,
 	FLOATING_SYMBOLS_COLORED = 6,
+	PS5_AMBIENT = 7,
+};
+
+enum class PS5LaunchAnimMode : int {
+	OFF = 0,
+	PS5_AUTHENTIC = 1,
+	PS5_FAST = 2,
+	CLASSIC_PSP_PMF = 3,
+};
+
+enum class X6881PerfProfile : int {
+	CUSTOM = 0,
+	ULTRA_SMOOTH = 1,
+	BALANCED_HD = 2,
+	EXTREME_FPS = 3,
+	THERMAL_COOLER = 4,
+};
+
+enum class PS5TelemetryMode : int {
+	OFF = 0,
+	MINIMAL = 1,
+	FULL_PILL = 2,
+};
+
+enum class TouchLayoutPreset : int {
+	STANDARD_PS5 = 0,
+	CLAW_4FINGER = 1,
+	FIGHTING_ARCADE = 2,
+	RACING_DRIVING = 3,
+	RPG_RELAXED = 4,
+	GAMEPAD_MINIMAL = 5,
 };
 
 // iOS only
