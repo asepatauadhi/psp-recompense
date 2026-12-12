@@ -133,17 +133,16 @@ struct PageDef {
 	bool gap;
 };
 
+// Clean, ultra-tidy PlayStation 5 System Settings Categories (zero clutter or duplicate tabs!).
 static const PageDef pageDefs[] = {
-	{ "GameSettingsRecompense", "PS5 & X6881", "I_GEAR_STAR", nullptr, I18NCat::SYSTEM, &BuildRecompenseSettings, nullptr, true },
-	{ "GameSettingsGeneral", "General", "I_SLIDERS", nullptr, I18NCat::SYSTEM, nullptr, &BuildGeneralSettings },
-	{ "GameSettingsSystem", "System", "I_PSP", "system", I18NCat::SYSTEM, nullptr, &BuildSystemSettings, true },
-	{ "GameSettingsGraphics", "Graphics", "I_DISPLAY", "graphics", I18NCat::GRAPHICS, &BuildGraphicsSettings },
-	{ "GameSettingsAudio", "Audio", "I_SPEAKER_MAX", "audio", I18NCat::AUDIO, &BuildAudioSettings },
-	{ "GameSettingsControls", "Controls", "I_CONTROLLER", "controls", I18NCat::CONTROLS, &BuildControlsSettings, nullptr, true},
-	{ "GameSettingsNetworking", "Networking", "I_WIFI", "network", I18NCat::NETWORKING, &BuildNetworkingSettings },
-	{ "GameSettingsTools", "Tools", "I_TOOLS", "tools", I18NCat::MAINSETTINGS, &BuildToolsSettings, nullptr, true },
-	{ "GameSettingsCredits", "Credits", "I_INFO", nullptr, I18NCat::SYSTEM, &BuildCreditsSettings, nullptr, false },
-	{ "GameSettingsVR", "VR", "I_VR", nullptr, I18NCat::VR, &BuildVRSettings},
+	{ "GameSettingsPerformance", "Performance & FPS", "I_GEAR_STAR", nullptr, I18NCat::SYSTEM, &BuildRecompenseSettings, nullptr, false },
+	{ "GameSettingsGraphics", "Display & Graphics", "I_DISPLAY", "graphics", I18NCat::GRAPHICS, &BuildGraphicsSettings, nullptr, false },
+	{ "GameSettingsAppearance", "PS5 Appearance", "I_SLIDERS", nullptr, I18NCat::SYSTEM, &BuildPS5AppearanceSettings, nullptr, true },
+	{ "GameSettingsControls", "Controls & Touch", "I_CONTROLLER", "controls", I18NCat::CONTROLS, &BuildControlsSettings, nullptr, false },
+	{ "GameSettingsAudio", "Audio", "I_SPEAKER_MAX", "audio", I18NCat::AUDIO, &BuildAudioSettings, nullptr, true },
+	{ "GameSettingsSystem", "System & Tools", "I_PSP", "system", I18NCat::SYSTEM, nullptr, &BuildAsepspSystemSettings, false },
+	{ "GameSettingsCredits", "About & Credits", "I_INFO", nullptr, I18NCat::SYSTEM, &BuildCreditsSettings, nullptr, false },
+	{ "GameSettingsVR", "VR", "I_VR", nullptr, I18NCat::VR, &BuildVRSettings, nullptr, false },
 };
 
 void GameSettingsScreen::CreateTabs() {

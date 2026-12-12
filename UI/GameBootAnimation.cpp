@@ -298,9 +298,12 @@ void GameBootAnimation::DrawPS5Launch(UIContext &dc) {
 	dc.SetFontScale(1.0f, 1.0f);
 
 	// PlayStation 5 Edition Subtitle Pill
-	std::string badge = "PSP RECOMPENSE  •  PLAYSTATION PORTABLE";
+	std::string badge = "ASEPSP  •  PLAYSTATION PORTABLE";
 	if (g_Config.bX6881PerfFixes) {
-		badge += "  •  X6881 TURBO";
+		badge += "  •  X6881 BOOST";
+	}
+	if (g_Config.iUniversalFPSUnlock != (int)UniversalFPSUnlockMode::OFF) {
+		badge += "  •  FPS UNLOCK";
 	}
 	dc.DrawTextShadow(dc.GetTheme().uiFontSmall, badge, centerX, lockupBaseY + 34.0f, colorAlpha(0xFFFFD8A8, lockupAlpha * 0.92f), ALIGN_CENTER);
 

@@ -47,6 +47,18 @@ void ApplyAmoledVividBoost(bool enable);
 void SetBatteryTempTenthsC(int tenthsC);
 float GetBatteryTempC();
 
+// Applies the Universal FPS Unlocker mode across all PSP games (VBlank + CPU clock + refresh).
+void ApplyUniversalFPSUnlock(UniversalFPSUnlockMode mode, bool notifyUser = true);
+const char *GetFPSUnlockShortName(int mode);
+
+// Connected physical gamepad telemetry (Android BT/USB controllers).
+void SetConnectedGamepadName(const std::string &name);
+std::string GetConnectedGamepadName();
+
+// Favorites helper (persisted in g_Config.sFavoriteGames).
+bool IsFavoriteGame(const std::string &pathStr);
+void ToggleFavoriteGame(const std::string &pathStr);
+
 // Returns a clean summary string for the Settings / Control Center HUD.
 std::string GetStatusSummary();
 const char *GetProfileShortName(int profile);

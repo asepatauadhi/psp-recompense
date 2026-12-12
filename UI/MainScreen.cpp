@@ -54,6 +54,7 @@
 #include "UI/Background.h"
 #include "UI/GameBrowser.h"
 #include "UI/PS5Style.h"
+#include "UI/PS5HomeView.h"
 #include "Core/X6881Optimizer.h"
 #include "Core/Config.h"
 #include "Core/Loaders.h"
@@ -446,228 +447,168 @@ void MainScreen::CreateMainButtons(UI::LinearLayout *parent, bool portrait) {
 }
 
 void MainScreen::CreateViews() {
-	// Information in the top left.
-	// Back button to the bottom left.
-	// Scrolling action menu to the right.
 	using namespace UI;
 
 	const bool vertical = GetDeviceOrientation() == DeviceOrientation::Portrait;
-
 	auto mm = GetI18NCategory(I18NCat::MAINMENU);
 
-	// Thie is the true root, leaves room for persistent notifications.
+	if (backFromStore_ || showHomebrewTab) {
+		ps5Mode_ = 2;
+		backFromStore_ = false;
+		showHomebrewTab = false;
+	}
+
 	root_ = new LinearLayout(ORIENT_VERTICAL, new LinearLayoutParams(FILL_PARENT, FILL_PARENT));
-
-	tabHolder_ = new TabHolder(ORIENT_HORIZONTAL, 64, TabHolderFlags::Default, nullptr, nullptr, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, 1.0f, Margins(12, vertical ? 0 : 12, 0, 0)));
-	ViewGroup *leftColumn = tabHolder_;
-	tabHolder_->SetTag("MainScreenGames");
+	((LinearLayout *)root_)->SetSpacing(0.0f);
 	gameBrowsers_.clear();
+	tabHolder_ = nullptr;
+	ps5HomeView_ = nullptr;
 
-	tabHolder_->SetClip(true);
+	// MODE 0 (DEFAULT): 100% AUTHENTIC PLAYSTATION 5 HOME DASHBOARD (ZERO PPSSPP OLD CHROME!)
+	if (ps5Mode_ == 0) {
+		ps5HomeView_ = new PS5HomeView(screenManager(), new LinearLayoutParams(FILL_PARENT, FILL_PARENT, 1.0f));
+		ps5HomeView_->OnLaunchGame = [this](const Path &p) {
+			LaunchFile(screenManager(), nullptr, p);
+		};
+		ps5HomeView_->OnGameInfo = [this](const Path &p) {
+			restoreFocusGamePath_ = p;
+			g_BackgroundAudio.SetGame(p);
+			lockBackgroundAudio_ = true;
+			screenManager()->push(new GameScreen(p, false));
+		};
+		ps5HomeView_->OnOpenLibrary = [this]() {
+			ps5Mode_ = 1;
+			RecreateViews();
+		};
+		ps5HomeView_->OnOpenHomebrew = [this]() {
+			ps5Mode_ = 2;
+			RecreateViews();
+		};
+		ps5HomeView_->OnOpenBoost = [this]() {
+			auto *s = new GameSettingsScreen(Path());
+			s->OpenTab("GameSettingsPerformance");
+			screenManager()->push(s);
+		};
+		ps5HomeView_->OnOpenSettings = [this]() {
+			screenManager()->push(new GameSettingsScreen(Path()));
+		};
+		ps5HomeView_->OnOpenCredits = [this]() {
+			auto *s = new GameSettingsScreen(Path());
+			s->OpenTab("GameSettingsCredits");
+			screenManager()->push(s);
+		};
+		ps5HomeView_->OnLoadFile = [this]() {
+			UI::EventParams dummy{};
+			OnLoadFile(dummy);
+		};
+		ps5HomeView_->OnSearch = [this]() {
+			ps5Mode_ = 1;
+			RecreateViews();
+			if (System_GetPropertyBool(SYSPROP_HAS_TEXT_INPUT_DIALOG)) {
+				auto se = GetI18NCategory(I18NCat::SEARCH);
+				System_InputBoxGetString(GetRequesterToken(), se->T("Search term"), searchFilter_, false, [this](std::string_view value, int) {
+					searchFilter_ = StripSpaces(value);
+					searchChanged_ = true;
+				});
+			}
+		};
+		ps5HomeView_->OnAllowStorage = [this]() {
+			System_AskForPermission(SYSTEM_PERMISSION_STORAGE);
+		};
+		if (!restoreFocusGamePath_.empty()) {
+			ps5HomeView_->SelectByPath(restoreFocusGamePath_);
+		}
+		root_->Add(ps5HomeView_);
+		root_->SetDefaultFocusView(ps5HomeView_);
+		root_->SetTag("mainroot");
+		return;
+	}
 
-	bool showRecent = g_Config.iMaxRecent > 0;
+	// MODE 1 (Library) & MODE 2 (Homebrew): Sleek PS5 Floating Top Nav Bar + Full PS5 GameBrowser!
+	LinearLayout *topNav = new LinearLayout(ORIENT_HORIZONTAL, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, Margins(16, 12, 16, 6)));
+	topNav->SetSpacing(10.0f);
+
+	Choice *backHome = topNav->Add(new Choice("PS5 Home", ImageID("I_CHEVRON_LEFT"), new LinearLayoutParams(WRAP_CONTENT, 48.0f)));
+	backHome->SetRoundCorners(RoundCorners::All);
+	backHome->OnClick.Add([this](UI::EventParams &) {
+		ps5Mode_ = 0;
+		RecreateViews();
+	});
+
+	Choice *libBtn = topNav->Add(new Choice("Library", new LinearLayoutParams(WRAP_CONTENT, 48.0f)));
+	libBtn->SetRoundCorners(RoundCorners::All);
+	if (ps5Mode_ == 1) libBtn->SetHighlighted(true);
+	libBtn->OnClick.Add([this](UI::EventParams &) {
+		ps5Mode_ = 1;
+		RecreateViews();
+	});
+
+	Choice *hbBtn = topNav->Add(new Choice("Homebrew", new LinearLayoutParams(WRAP_CONTENT, 48.0f)));
+	hbBtn->SetRoundCorners(RoundCorners::All);
+	if (ps5Mode_ == 2) hbBtn->SetHighlighted(true);
+	hbBtn->OnClick.Add([this](UI::EventParams &) {
+		ps5Mode_ = 2;
+		RecreateViews();
+	});
+
+	topNav->Add(new Spacer(new LinearLayoutParams(1.0f)));
+
+	if (System_GetPropertyBool(SYSPROP_HAS_FILE_BROWSER)) {
+		Choice *loadBtn = topNav->Add(new Choice(ImageID("I_FOLDER_OPEN"), new LinearLayoutParams(48.0f, 48.0f)));
+		loadBtn->SetRoundCorners(RoundCorners::All);
+		loadBtn->OnClick.Handle(this, &MainScreen::OnLoadFile);
+	}
+	Choice *setBtn = topNav->Add(new Choice(ImageID("I_GEAR"), new LinearLayoutParams(48.0f, 48.0f)));
+	setBtn->SetRoundCorners(RoundCorners::All);
+	setBtn->OnClick.Handle(this, &MainScreen::OnGameSettings);
+
+	root_->Add(topNav);
+
 	bool hasStorageAccess = !System_GetPropertyBool(SYSPROP_SUPPORTS_PERMISSIONS) ||
 		System_GetPermissionStatus(SYSTEM_PERMISSION_STORAGE) == PERMISSION_STATUS_GRANTED;
-	bool storageIsTemporary = IsTempPath(GetSysDirectory(DIRECTORY_SAVEDATA)) && !confirmedTemporary_;
-	if (showRecent && !hasStorageAccess) {
-		showRecent = g_recentFiles.HasAny();
-	}
 
-	if (showRecent) {
-		CreateRecentTab();
-	}
-	recentTabShown_ = showRecent;
-	createdMainTabs_ = true;
-
-	Button *focusButton = nullptr;
 	if (hasStorageAccess) {
-		CreateBrowserTab(Path(g_Config.currentDirectory), "Games", "How to get games", getGamesUri, BrowseFlags::STANDARD, &g_Config.iGameBrowserView2, &g_Config.fGameListScrollPosition);
-		CreateBrowserTab(GetSysDirectory(DIRECTORY_GAME), "Homebrew & Demos", "How to get homebrew & demos", getHomebrewUri, BrowseFlags::HOMEBREW_STORE, &g_Config.iGameBrowserView3, &g_Config.fHomebrewScrollPosition);
+		SearchBar *search = root_->Add(new SearchBar(new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, Margins(16, 4, 16, 4))));
+		ScrollView *scrollView = root_->Add(new ScrollView(ORIENT_VERTICAL, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, 1.0f, Margins(12, 0, 12, 0))));
+		scrollView->SetTag(ps5Mode_ == 1 ? "PS5LibraryBrowser" : "PS5HomebrewBrowser");
 
-		if (g_Config.bRemoteTab && !g_Config.sLastRemoteISOServer.empty()) {
-			Path remotePath(FormatRemoteISOUrl(g_Config.sLastRemoteISOServer.c_str(), g_Config.iLastRemoteISOPort, RemoteSubdir().c_str()));
-			GameBrowser *remoteBrowser = CreateBrowserTab(remotePath, "Remote disc streaming", "Remote disc streaming", remoteGamesUri, BrowseFlags::NAVIGATE, &g_Config.iGameBrowserView4, &g_Config.fRemoteScrollPosition, I18NCat::REMOTEISO);
-			remoteBrowser->SetHomePath(remotePath);
-		}
-
-		if (g_lastMainScreenTab >= 0 && g_lastMainScreenHadRecent == showRecent) {
-			tabHolder_->SetCurrentTab(g_lastMainScreenTab, true);
-		} else {
-			// 0 is Recent, 1 is Games, 2 is Homebrew & Demos.
-			int defaultTab = std::clamp(g_Config.iDefaultTab, 0, 2);
-			if (defaultTab == 0 && (!showRecent || !g_recentFiles.HasAny())) {
-				// Nothing to show in Recent.
-				defaultTab = 1;
-			}
-			// Without the Recent tab, the others move down one.
-			tabHolder_->SetCurrentTab(showRecent ? defaultTab : defaultTab - 1, true);
-		}
-
-		if (backFromStore_ || showHomebrewTab) {
-			// After Games, which is first if there's no Recent tab.
-			tabHolder_->SetCurrentTab(showRecent ? 2 : 1, true);
-			backFromStore_ = false;
-			showHomebrewTab = false;
-		}
-
-		if (storageIsTemporary) {
-			LinearLayout *buttonHolder = new LinearLayout(ORIENT_HORIZONTAL, new LinearLayoutParams(WRAP_CONTENT, WRAP_CONTENT));
-			buttonHolder->Add(new Spacer(new LinearLayoutParams(1.0f)));
-			focusButton = new Button(mm->T("SavesAreTemporaryIgnore", "Ignore warning"), new LinearLayoutParams(WRAP_CONTENT, WRAP_CONTENT));
-			focusButton->SetPadding(32, 16);
-			buttonHolder->Add(focusButton)->OnClick.Add([this](UI::EventParams &e) {
-				confirmedTemporary_ = true;
-				RecreateViews();
-			});
-			buttonHolder->Add(new Spacer(new LinearLayoutParams(1.0f)));
-
-			leftColumn->Add(new Spacer(new LinearLayoutParams(0.1f)));
-			leftColumn->Add(new TextView(mm->T("SavesAreTemporary", "PPSSPP saving in temporary storage"), ALIGN_HCENTER, false));
-			leftColumn->Add(new TextView(mm->T("SavesAreTemporaryGuidance", "Extract PPSSPP somewhere to save permanently"), ALIGN_HCENTER, false));
-			leftColumn->Add(new Spacer(10.0f));
-			leftColumn->Add(buttonHolder);
-			leftColumn->Add(new Spacer(new LinearLayoutParams(0.1f)));
-		}
+		const bool isLib = (ps5Mode_ == 1);
+		GameBrowser *browser = new GameBrowser(GetRequesterToken(),
+			isLib ? Path(g_Config.currentDirectory) : GetSysDirectory(DIRECTORY_GAME),
+			isLib ? BrowseFlags::STANDARD : BrowseFlags::HOMEBREW_STORE,
+			vertical,
+			isLib ? &g_Config.iGameBrowserView2 : &g_Config.iGameBrowserView3,
+			screenManager(),
+			isLib ? mm->T("How to get games") : mm->T("How to get homebrew & demos"),
+			isLib ? getGamesUri : getHomebrewUri,
+			new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT));
+		browser->SetSearchBar(search);
+		browser->OnChoice.Handle(this, &MainScreen::OnGameSelectedInstant);
+		browser->OnHoldChoice.Handle(this, &MainScreen::OnGameSelected);
+		browser->OnHighlight.Handle(this, &MainScreen::OnGameHighlight);
+		scrollView->Add(browser);
+		gameBrowsers_.push_back(browser);
+		root_->SetDefaultFocusView(browser);
 	} else {
-		if (!showRecent) {
-			leftColumn = new LinearLayout(ORIENT_VERTICAL, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, 1.0f));
-			// Just so it's destroyed on recreate.
-			leftColumn->Add(tabHolder_);
-			tabHolder_->SetVisibility(V_GONE);
-		}
-
-		LinearLayout *buttonHolder = new LinearLayout(ORIENT_HORIZONTAL, new LinearLayoutParams(WRAP_CONTENT, WRAP_CONTENT));
-		buttonHolder->Add(new Spacer(new LinearLayoutParams(1.0f)));
-		focusButton = new Button(mm->T("Give PPSSPP permission to access storage"), new LinearLayoutParams(WRAP_CONTENT, WRAP_CONTENT));
-		focusButton->SetPadding(32, 16);
-		buttonHolder->Add(focusButton)->OnClick.Handle(this, &MainScreen::OnAllowStorage);
-		buttonHolder->Add(new Spacer(new LinearLayoutParams(1.0f)));
-
-		leftColumn->Add(new Spacer(new LinearLayoutParams(0.1f)));
-		leftColumn->Add(buttonHolder);
-		leftColumn->Add(new Spacer(10.0f));
-		leftColumn->Add(new TextView(mm->T("PPSSPP can't load games or save right now"), ALIGN_HCENTER, false));
-		leftColumn->Add(new Spacer(new LinearLayoutParams(0.1f)));
-	}
-
-	if (vertical) {
-		LinearLayout *header = new LinearLayout(ORIENT_HORIZONTAL, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, Margins(0, 24, 0, 24)));
-		header->SetSpacing(4.0f);
-		header->Add(new LogoView(true, new LinearLayoutParams(1.0f)));
-
-		LinearLayout *buttonGroup = new LinearLayout(ORIENT_HORIZONTAL, new LinearLayoutParams(WRAP_CONTENT, WRAP_CONTENT, 1.0f, UI::Gravity::G_VCENTER));
-
-		// buttonGroup->SetPadding(Margins(0, 0, 0, 12));
-
-		CreateMainButtons(buttonGroup, vertical);
-		header->Add(buttonGroup);
-
-		LinearLayout *rootLayout = new LinearLayout(ORIENT_VERTICAL, new LinearLayoutParams(1.0f, Margins(12, 0, 12, 0)));
-		rootLayout->SetSpacing(0.0f);
-
-		leftColumn->ReplaceLayoutParams(new LinearLayoutParams(1.0f));
-		rootLayout->Add(header);
-		rootLayout->Add(leftColumn);
-		root_->Add(rootLayout);
-
-		// no space for a fullscreen button!
-	} else {
-		const Margins actionMenuMargins(0, 12, 12, 0);
-		ViewGroup *rightColumn = new ScrollView(ORIENT_VERTICAL, new LinearLayoutParams(320, FILL_PARENT, actionMenuMargins));
-		LinearLayout *rightColumnItems = new LinearLayout(ORIENT_VERTICAL, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT));
-		rightColumnItems->SetSpacing(0.0f);
-		ViewGroup *logo = new LogoView(false, new LinearLayoutParams(FILL_PARENT, 80.0f));
-
-		if (System_GetPropertyInt(SYSPROP_DEVICE_TYPE) == DEVICE_TYPE_DESKTOP) {
-			auto gr = GetI18NCategory(I18NCat::GRAPHICS);
-			Button *fullscreenButton = logo->Add(new Button("", ImageID(), new AnchorLayoutParams(52, 52, NONE, 0, 0, NONE, Centering::None)));
-			fullscreenButton->SetIgnoreText(true);
-			fullscreenButton->OnClick.Add([](UI::EventParams &e) {
-				g_Config.bFullScreen = !g_Config.bFullScreen;
-				System_ApplyFullscreenState();
-			});
-			fullscreenButton->SetImageIDFunc([]() {
-				return g_Config.bFullScreen ? ImageID("I_RESTORE") : ImageID("I_FULLSCREEN");
-			});
-			fullscreenButton->SetRoundCorners();
-		}
-		rightColumnItems->Add(logo);
-
-		LinearLayout *rightColumnChoices = rightColumnItems;
-		CreateMainButtons(rightColumnChoices, vertical);
-
-		rightColumn->Add(rightColumnItems);
-
-		LinearLayout *columns = new LinearLayout(ORIENT_HORIZONTAL, new LinearLayoutParams(1.0f));
-		columns->Add(leftColumn);
-		columns->Add(rightColumn);
-		root_->Add(columns);
-	}
-
-	if (focusButton) {
-		root_->SetDefaultFocusView(focusButton);
-	} else if (tabHolder_->GetVisibility() != V_GONE) {
-		root_->SetDefaultFocusView(tabHolder_);
+		LinearLayout *holder = new LinearLayout(ORIENT_VERTICAL, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, 1.0f, Margins(24, 40)));
+		Button *allowBtn = holder->Add(new Button("Grant Storage Permission", new LinearLayoutParams(WRAP_CONTENT, 54.0f, 0.0f, Gravity::G_HCENTER)));
+		allowBtn->SetPadding(32, 14);
+		allowBtn->OnClick.Handle(this, &MainScreen::OnAllowStorage);
+		root_->Add(holder);
+		root_->SetDefaultFocusView(allowBtn);
 	}
 
 	root_->SetTag("mainroot");
-
-	const UI::Drawable dismissableBackground = screenManager()->getUIContext()->GetTheme().itemDownStyle.background;
-
-	auto CreateDismissableBar = [this, dismissableBackground](std::string_view message, std::string_view action, std::function<void()> onDismiss) {
-		Margins margins(12, 12);
-		UI::LinearLayout *bar = new LinearLayout(ORIENT_HORIZONTAL, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, margins));
-		bar->SetPadding(Margins(12, 8, 8, 8));
-
-		UI::Margins textMargins(0, 0);
-		UI::Margins buttonMargins(0, 0);
-		UI::Drawable solid(dismissableBackground);
-		bar->SetBG(solid);
-
-		bar->Add(new TextView(message, FLAG_WRAP_TEXT, false, new LinearLayoutParams(1.0f, UI::Gravity::G_VCENTER, textMargins)));
-		if (!action.empty()) {
-			bar->Add(new Choice(action, new LinearLayoutParams(0.0f, UI::Gravity::G_VCENTER, buttonMargins)))->OnClick.Handle(this, &MainScreen::OnDownloadUpgrade);
-		}
-
-		Choice *dismiss = bar->Add(new Choice("", ImageID("I_CROSS"), new LinearLayoutParams(0.0f, UI::Gravity::G_VCENTER, buttonMargins)));
-		dismiss->OnClick.Add([this, onDismiss](UI::EventParams &e) {
-			onDismiss();
-			RecreateViews();
-		});
-
-		bar->SetRoundCorners();
-		return bar;
-	};
-
-	if (!g_Config.sUpgradeMessage.empty()) {
-		auto di = GetI18NCategory(I18NCat::DIALOG);
-		std::string upgradeMessage(di->T("New version of PPSSPP available"));
-		// The version only really fits in the horizontal layout.
-		upgradeMessage += ": " + g_Config.sUpgradeVersion;
-		UI::LinearLayout *upgradeBar = CreateDismissableBar(upgradeMessage, di->T("Download"), []() {
-			g_Config.DismissUpgrade();
-			g_Config.Save("dismissupgrade");
-		});
-
-		// Slip in at the top.
-		root_->Insert(0, upgradeBar);
-	}
-
-#if PPSSPP_PLATFORM(WINDOWS) && PPSSPP_ARCH(X86)
-	if (cpu_info.OS64bit && !g_Config.bWow64WarningDismissed) {
-		auto di = GetI18NCategory(I18NCat::DIALOG);
-		std::string_view message = di->T("You're running the 32-bit version. Use PPSSPPWindows64.exe instead for best performance.");
-		UI::LinearLayout *upgradeBar = CreateDismissableBar(message, "", [this]() {
-			g_Config.bWow64WarningDismissed = true;
-			g_Config.Save("dismisswow64");
-		});
-		root_->Insert(0, upgradeBar);
-	}
-#endif
 }
 
 bool MainScreen::key(const KeyInput &key) {
 	if (key.flags & KeyInputFlags::DOWN) {
+		if (UI::IsEscapeKey(key) && ps5Mode_ != 0) {
+			ps5Mode_ = 0;
+			UI::PlayUISound(UI::UISound::BACK);
+			RecreateViews();
+			return true;
+		}
 		if (key.keyCode == NKCODE_F && (key.flags & KEY_MOD_SHORTCUT) && System_GetPropertyBool(SYSPROP_HAS_TEXT_INPUT_DIALOG)) {
 			auto se = GetI18NCategory(I18NCat::SEARCH);
 			System_InputBoxGetString(GetRequesterToken(), se->T("Search term"), searchFilter_, false, [this](std::string_view value, int) {
@@ -802,6 +743,10 @@ void MainScreen::OnLoadFile(UI::EventParams &e) {
 }
 
 void MainScreen::DrawBackground(UIContext &dc) {
+	if (ps5Mode_ == 0) {
+		// PS5HomeView renders its own full-bleed crossfading PIC1.PNG hero art directly.
+		return;
+	}
 	if (!g_Config.bPS5HomeGameBackdrop) {
 		return;
 	}
@@ -854,7 +799,35 @@ void MainScreen::DrawBackground(UIContext &dc) {
 }
 
 void MainScreen::DrawForeground(UIContext &dc) {
-	if (GetDeviceOrientation() == DeviceOrientation::Landscape) {
+	// Sleek PlayStation 5 Cold-Start Welcome Fade (runs once on app startup!)
+	static double g_coldStartAnim = -1.0;
+	if (g_Config.bPS5ColdBootSplash) {
+		const double now = time_now_d();
+		if (g_coldStartAnim < 0.0) {
+			g_coldStartAnim = now;
+		}
+		const double elapsed = now - g_coldStartAnim;
+		if (elapsed < 1.15) {
+			float fade = 1.0f - PS5::EaseInOutCubic(std::clamp((float)((elapsed - 0.55) / 0.60), 0.0f, 1.0f));
+			if (fade > 0.005f) {
+				const Bounds sb = dc.GetBounds();
+				dc.Flush();
+				dc.BeginNoTex();
+				dc.Draw()->RectVGradient(sb.x, sb.y, sb.x2(), sb.y2(),
+					colorAlpha(0xFF180B04, fade), colorAlpha(0xFF0E0602, fade));
+				dc.Flush();
+				dc.Begin();
+				float sc = 0.94f + 0.06f * PS5::EaseOutQuint(std::clamp((float)(elapsed / 0.45), 0.0f, 1.0f));
+				dc.Draw()->DrawImage(ImageID("I_ICON"), sb.centerX(), sb.centerY() - 32.0f, 1.35f * sc, whiteAlpha(fade), ALIGN_CENTER);
+				dc.SetFontScale(1.35f, 1.35f);
+				dc.DrawTextShadow(dc.GetTheme().uiFontBig, "Asepsp", sb.centerX(), sb.centerY() + 44.0f, whiteAlpha(fade), ALIGN_CENTER);
+				dc.SetFontScale(1.0f, 1.0f);
+				dc.DrawText(dc.GetTheme().uiFontTiny, "PLAYSTATION 5 EDITION  •  BY ADHI", sb.centerX(), sb.centerY() + 80.0f, colorAlpha(0xFFFFC888, fade * 0.9f), ALIGN_CENTER);
+				dc.Flush();
+			}
+		}
+	}
+	if (ps5Mode_ != 0 && GetDeviceOrientation() == DeviceOrientation::Landscape) {
 		PS5::DrawTopStatusPill(dc, dc.GetLayoutBounds(LayoutMode(), UseImmersiveMode(), ReserveHiddenNavBar()));
 	}
 }
@@ -967,31 +940,41 @@ void MainScreen::dialogFinished(const Screen *dialog, DialogResult result) {
 		RecreateViews();
 	} else if (tag == "Game") {
 		if (static_cast<const GameScreen *>(dialog)->GameRemoved()) {
-			// Deleted or removed from recents. The recents tab recreates itself on RECENT_FILES_CHANGED.
 			restoreFocusGamePath_.clear();
 			g_BackgroundAudio.SetGame(Path());
 			for (auto browser : gameBrowsers_) {
 				browser->RequestRefresh();
 			}
-		} else if (!restoreFocusGamePath_.empty() && UI::IsFocusMovementEnabled()) {
-			// Prevent the background from fading, since we just were displaying it.
-			InstantHighlight(restoreFocusGamePath_);
-
-			// Refocus the game button itself.
-			int tab = tabHolder_->GetCurrentTab();
-			if (tab >= 0 && tab < (int)gameBrowsers_.size()) {
-				gameBrowsers_[tab]->FocusGame(restoreFocusGamePath_);
+			if (ps5HomeView_) {
+				ps5HomeView_->RefreshGames();
 			}
-
-			// Don't get confused next time.
+		} else if (!restoreFocusGamePath_.empty()) {
+			if (ps5HomeView_) {
+				ps5HomeView_->RefreshGames();
+				ps5HomeView_->SelectByPath(restoreFocusGamePath_);
+			} else if (UI::IsFocusMovementEnabled()) {
+				InstantHighlight(restoreFocusGamePath_);
+				if (tabHolder_) {
+					int tab = tabHolder_->GetCurrentTab();
+					if (tab >= 0 && tab < (int)gameBrowsers_.size()) {
+						gameBrowsers_[tab]->FocusGame(restoreFocusGamePath_);
+					}
+				}
+			}
 			restoreFocusGamePath_.clear();
 		} else {
-			// Not refocusing, so we need to stop the audio.
 			g_BackgroundAudio.SetGame(Path());
+		}
+	} else if (tag == "GameSettings") {
+		if (ps5HomeView_) {
+			ps5HomeView_->RefreshGames();
 		}
 	} else if (tag == "InstallZip") {
 		INFO_LOG(Log::System, "InstallZip finished, refreshing");
 		RefreshGamesTab();
+		if (ps5HomeView_) {
+			ps5HomeView_->RefreshGames();
+		}
 	} else if (tag == "IAP") {
 		// Gold status may have changed.
 		RecreateViews();

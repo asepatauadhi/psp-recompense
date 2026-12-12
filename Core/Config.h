@@ -577,6 +577,12 @@ public:
 	bool bAmoledVividBoost;
 	bool bQuickPauseOverlay;
 
+	// Asepsp v2.1: Universal FPS Unlocker, Favorites, Welcome Splash & Custom Touch Scale
+	int iUniversalFPSUnlock;
+	float fTouchGlobalScale;
+	bool bPS5ColdBootSplash;
+	std::string sFavoriteGames;
+
 	// Snap touch control position
 	bool bTouchSnapToGrid;
 	int iTouchSnapGridSize;

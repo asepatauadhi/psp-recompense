@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <mutex>
 #include <thread>
 
 #include "Common/Log.h"
@@ -26,6 +27,8 @@ namespace X6881 {
 static DeviceHardwareInfo g_hwInfo;
 static bool g_inited = false;
 static std::atomic<int> g_batteryTempTenths{-1};
+static std::mutex g_gamepadNameMutex;
+static std::string g_connectedGamepadName;
 
 static int ReadSysfsInt(const char *path) {
 	FILE *f = fopen(path, "r");
@@ -302,6 +305,97 @@ void SetBatteryTempTenthsC(int tenthsC) {
 float GetBatteryTempC() {
 	int t = g_batteryTempTenths.load(std::memory_order_relaxed);
 	return t > 0 ? (t / 10.0f) : -1.0f;
+}
+
+void ApplyUniversalFPSUnlock(UniversalFPSUnlockMode mode, bool notifyUser) {
+	g_Config.iUniversalFPSUnlock = (int)mode;
+	switch (mode) {
+	case UniversalFPSUnlockMode::OFF:
+		g_Config.iLimitFrameRateTo30 = (int)FrameRateLimit30::AUTO;
+		g_Config.iDisplayRefreshRate = 60;
+		g_Config.iLockedCPUSpeed = 0;
+		break;
+	case UniversalFPSUnlockMode::UNLOCK_60_SMART:
+		g_Config.iLimitFrameRateTo30 = (int)FrameRateLimit30::OFF;
+		g_Config.iDisplayRefreshRate = 60;
+		g_Config.iLockedCPUSpeed = 333;
+		g_Config.bRenderDuplicateFrames = false;
+		break;
+	case UniversalFPSUnlockMode::UNLOCK_60_AGGRESSIVE:
+		g_Config.iLimitFrameRateTo30 = (int)FrameRateLimit30::OFF;
+		g_Config.iDisplayRefreshRate = 60;
+		g_Config.iLockedCPUSpeed = 500;
+		g_Config.bRenderDuplicateFrames = false;
+		break;
+	case UniversalFPSUnlockMode::UNLOCK_120_AMOLED:
+		g_Config.iLimitFrameRateTo30 = (int)FrameRateLimit30::OFF;
+		g_Config.iDisplayRefreshRate = 120;
+		g_Config.iLockedCPUSpeed = 500;
+		g_Config.bLowLatencyPresent = true;
+		g_Config.bRenderDuplicateFrames = false;
+		break;
+	}
+	g_Config.Save("Asepsp::FPSUnlock");
+	System_PostUIMessage(UIMessage::GPU_CONFIG_CHANGED);
+	if (notifyUser) {
+		g_OSD.Show(OSDType::MESSAGE_SUCCESS,
+			StringFromFormat("FPS Unlocker: %s", GetFPSUnlockShortName((int)mode)),
+			mode == UniversalFPSUnlockMode::OFF ? "Native game framerate restored" : "Multi-VBlank unlocked + CPU boosted",
+			"I_GEAR_STAR", 2.8f, "fpsunlock");
+	}
+}
+
+const char *GetFPSUnlockShortName(int mode) {
+	switch ((UniversalFPSUnlockMode)mode) {
+	case UniversalFPSUnlockMode::UNLOCK_60_SMART: return "60 FPS Smart";
+	case UniversalFPSUnlockMode::UNLOCK_60_AGGRESSIVE: return "60 FPS Overclock";
+	case UniversalFPSUnlockMode::UNLOCK_120_AMOLED: return "120 FPS AMOLED";
+	default: return "Off (Native)";
+	}
+}
+
+void SetConnectedGamepadName(const std::string &name) {
+	std::lock_guard<std::mutex> lock(g_gamepadNameMutex);
+	g_connectedGamepadName = name;
+}
+
+std::string GetConnectedGamepadName() {
+	std::lock_guard<std::mutex> lock(g_gamepadNameMutex);
+	return g_connectedGamepadName;
+}
+
+bool IsFavoriteGame(const std::string &pathStr) {
+	if (pathStr.empty() || g_Config.sFavoriteGames.empty()) return false;
+	std::vector<std::string> items;
+	SplitString(g_Config.sFavoriteGames, '|', items);
+	return std::find(items.begin(), items.end(), pathStr) != items.end();
+}
+
+void ToggleFavoriteGame(const std::string &pathStr) {
+	if (pathStr.empty()) return;
+	std::vector<std::string> items;
+	if (!g_Config.sFavoriteGames.empty()) {
+		SplitString(g_Config.sFavoriteGames, '|', items);
+	}
+	auto it = std::find(items.begin(), items.end(), pathStr);
+	bool added = false;
+	if (it != items.end()) {
+		items.erase(it);
+	} else {
+		items.insert(items.begin(), pathStr);
+		added = true;
+	}
+	std::string joined;
+	for (size_t i = 0; i < items.size(); ++i) {
+		if (items[i].empty()) continue;
+		if (!joined.empty()) joined += "|";
+		joined += items[i];
+	}
+	g_Config.sFavoriteGames = joined;
+	g_Config.Save("Asepsp::Favorite");
+	g_OSD.Show(OSDType::MESSAGE_INFO,
+		added ? "Pinned to Asepsp PS5 Home" : "Removed from Favorites",
+		"", "I_GEAR_STAR", 2.0f, "favorite");
 }
 
 const char *GetProfileShortName(int profile) {

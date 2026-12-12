@@ -284,6 +284,13 @@ enum class TouchLayoutPreset : int {
 	GAMEPAD_MINIMAL = 5,
 };
 
+enum class UniversalFPSUnlockMode : int {
+	OFF = 0,
+	UNLOCK_60_SMART = 1,
+	UNLOCK_60_AGGRESSIVE = 2,
+	UNLOCK_120_AMOLED = 3,
+};
+
 // iOS only
 enum class AppSwitchMode {
 	SINGLE_SWIPE_NO_INDICATOR = 0,

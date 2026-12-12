@@ -250,6 +250,7 @@ static constexpr const char *x6881PerfProfileNames[] = { "Custom", "X6881 Ultra 
 static constexpr const char *ps5TelemetryNames[] = { "Off", "Minimal (FPS + Speed)", "Full PS5 Pill (FPS, ms, Bat, Temp)" };
 static constexpr const char *touchButtonAccentNames[] = { "PS5 Blue", "Pure White", "Emerald", "Crimson", "Stellar Gold", "Cosmic Violet", "Electric Cyan" };
 static constexpr const char *touchLayoutPresetNames[] = { "Standard Ergonomic (PS5)", "4-Finger Claw Pro", "Fighting Arcade", "Racing & Driving", "RPG Relaxed", "Gamepad Minimal" };
+static constexpr const char *universalFPSUnlockNames[] = { "Off (Native Game FPS)", "Unlock 60 FPS (Smart VBlank + 333MHz)", "Unlock 60 FPS Aggressive (500MHz Overclock)", "Unlock 120 FPS (AMOLED 120Hz High-Refresh)" };
 
 static constexpr const char *notificationPosNames[] = { "None", "Bottom Left", "Bottom Center", "Bottom Right", "Top Left", "Top Center", "Top Right", "Center Left", "Center Right" };
 
@@ -1302,7 +1303,7 @@ static constexpr ConfigSetting touchControlSettings[] = {
 		.Label(I18NCat::CONTROLS, "Hide touch analog stick background circle"),
 };
 
-static constexpr const char *touchButtonStyleNames[] = { "Classic", "Thin borders", "Glowing borders", "PS5 DualSense Glass", "PS5 Midnight Stealth", "Classic PSP Colored", "Cyber Neon Glow" };
+static constexpr const char *touchButtonStyleNames[] = { "PS5 DualSense Dome", "PSP Crystal Colored", "Cyberpunk Hex Mecha", "Liquid Glass Minimal", "Arcade Sanwa Fightstick", "Stealth Esports Outline" };
 
 static constexpr ConfigSetting controlSettings[] = {
 	ConfigSetting("HapticFeedback", SETTING(g_Config, bHapticFeedback), true, CfgFlag::PER_GAME)
@@ -1354,8 +1355,10 @@ static constexpr ConfigSetting controlSettings[] = {
 		.Label(I18NCat::CONTROLS, "Disable D-Pad diagonals (4-way touch)"),
 	ConfigSetting("GamepadOnlyFocused", SETTING(g_Config, bGamepadOnlyFocused), false, CfgFlag::PER_GAME)
 		.Label(I18NCat::CONTROLS, "Ignore gamepads when not focused"),
-	ConfigSetting("TouchButtonStyle", SETTING(g_Config, iTouchButtonStyle), 3, CfgFlag::PER_GAME)
+	ConfigSetting("TouchButtonStyle", SETTING(g_Config, iTouchButtonStyle), 0, CfgFlag::PER_GAME)
 		.Label(I18NCat::CONTROLS, "Button style").Choices(touchButtonStyleNames),
+	ConfigSetting("TouchGlobalScale", SETTING(g_Config, fTouchGlobalScale), 1.0f, CfgFlag::PER_GAME)
+		.Label(I18NCat::CONTROLS, "TouchGlobalScale", "Global button scale").Range(0.75f, 1.35f, 0.05f).Units("x"),
 	ConfigSetting("TouchButtonAccent", SETTING(g_Config, iTouchButtonAccent), 0, CfgFlag::PER_GAME)
 		.Label(I18NCat::CONTROLS, "TouchButtonAccent", "Button accent color").Choices(touchButtonAccentNames),
 	ConfigSetting("TouchButtonGlow", SETTING(g_Config, bTouchButtonGlow), true, CfgFlag::PER_GAME)
@@ -1626,6 +1629,11 @@ static constexpr ConfigSetting recompenseSettings[] = {
 		.Label(I18NCat::SYSTEM, "AmoledVividBoost", "AMOLED vivid display color boost"),
 	ConfigSetting("QuickPauseOverlay", SETTING(g_Config, bQuickPauseOverlay), true, CfgFlag::DEFAULT)
 		.Label(I18NCat::SYSTEM, "QuickPauseOverlay", "PS5 Control Center quick actions in Pause"),
+	ConfigSetting("UniversalFPSUnlock", SETTING(g_Config, iUniversalFPSUnlock), (int)UniversalFPSUnlockMode::OFF, CfgFlag::PER_GAME)
+		.Label(I18NCat::SYSTEM, "UniversalFPSUnlock", "Universal FPS Unlocker (All Games)").Choices(universalFPSUnlockNames),
+	ConfigSetting("PS5ColdBootSplash", SETTING(g_Config, bPS5ColdBootSplash), true, CfgFlag::DEFAULT)
+		.Label(I18NCat::SYSTEM, "PS5ColdBootSplash", "PlayStation 5 startup animation"),
+	ConfigSetting("FavoriteGames", SETTING(g_Config, sFavoriteGames), "", CfgFlag::DEFAULT),
 };
 
 static constexpr ConfigSetting vrSettings[] = {

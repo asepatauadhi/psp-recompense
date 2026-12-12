@@ -35,6 +35,8 @@ void BuildNetworkingSettings(SettingsPage *page);
 void BuildToolsSettings(SettingsPage *page);
 void BuildVRSettings(SettingsPage *page);
 void BuildRecompenseSettings(SettingsPage *page);
+void BuildPS5AppearanceSettings(SettingsPage *page);
+void BuildAsepspSystemSettings(SettingsPage *page, SystemPageState *state);
 void BuildCreditsSettings(SettingsPage *page);
 
 // What the General and System tabs edit that isn't a config setting. The settings screen keeps it, and

@@ -563,7 +563,7 @@ private:
 };
 
 std::string_view CreditsScreen::GetTitle() const {
-	return "About PSP Recompense";
+	return "About Asepsp";
 }
 
 void CreditsScreen::CreateDialogViews(UI::ViewGroup *parent) {
@@ -683,12 +683,12 @@ void CreditsScroller::Draw(UIContext &dc) {
 	specialthankssolarmystic += ')';
 
 	std::string_view credits[] = {
-		"PSP Recompense",
-		"PlayStation 5 Edition  •  X6881 Engine",
+		"Asepsp",
+		"PlayStation 5 Edition  •  X6881 + Universal FPS Unlocker",
 		"",
 		"Mod Created & Reworked by",
 		"Adhi",
-		"(PS5 UI, Smooth Animations, PS5 Launch, X6881 Fixes, Custom Controls & QoL)",
+		"(True PS5 UI, Smooth Animations, PS5 Launch, X6881 Boost, FPS Unlock, Gamepad Fix & Custom Controls)",
 		"",
 		"",
 		"Based on PPSSPP v2.0",

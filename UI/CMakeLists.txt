@@ -85,8 +85,12 @@ list(APPEND UISource
 	Settings/RecompensePage.cpp
 	PS5Style.h
 	PS5Style.cpp
+	PS5HomeView.h
+	PS5HomeView.cpp
 	TouchPresets.h
 	TouchPresets.cpp
+	TouchButtonRenderer.h
+	TouchButtonRenderer.cpp
 	SettingsPagesDialogScreen.h
 	SettingsPagesDialogScreen.cpp
 	GameScreen.h

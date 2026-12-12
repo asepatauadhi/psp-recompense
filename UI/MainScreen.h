@@ -32,6 +32,7 @@
 #include "UI/GameBrowser.h"
 
 class RemoteISOBrowseScreen;
+class PS5HomeView;
 
 struct HighlightedBackground {
 	Path gamePath;
@@ -88,6 +89,8 @@ protected:
 	void RefreshGamesTab();
 
 	UI::TabHolder *tabHolder_ = nullptr;
+	PS5HomeView *ps5HomeView_ = nullptr;
+	int ps5Mode_ = 0; // 0 = True PS5 Home Dashboard, 1 = Library Browser, 2 = Homebrew Browser
 
 	Path restoreFocusGamePath_;
 	std::vector<GameBrowser *> gameBrowsers_;
@@ -106,6 +109,7 @@ protected:
 	std::string searchFilter_;
 
 	friend class RemoteISOBrowseScreen;
+class PS5HomeView;
 private:
 	void InstantHighlight(const Path &path);
 };

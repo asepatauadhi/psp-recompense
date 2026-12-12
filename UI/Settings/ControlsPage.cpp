@@ -33,6 +33,9 @@
 #include "UI/TiltAnalogSettingsScreen.h"
 #include "UI/TouchControlLayoutScreen.h"
 #include "UI/TouchPresets.h"
+#include "Core/X6881Optimizer.h"
+#include "Core/KeyMap.h"
+#include "Common/System/OSD.h"
 
 void BuildControlsSettings(SettingsPage *page) {
 	using namespace UI;
@@ -40,7 +43,14 @@ void BuildControlsSettings(SettingsPage *page) {
 
 	int deviceType = System_GetPropertyInt(SYSPROP_DEVICE_TYPE);
 
-	page->Header({ I18NCat::MAINSETTINGS, "Controls" });
+	page->Header(SettingText::Raw("Physical Gamepad (Bluetooth / USB)"));
+	std::string padName = X6881::GetConnectedGamepadName();
+	page->Info(SettingText::Raw("Detected Controller"), padName.empty() ? "No Controller Detected — Press Any Button on Pad" : padName);
+	page->Choice(SettingText::Raw("Auto-Configure Connected Gamepad"), ImageID("I_CONTROLLER")).OnClick([](UI::EventParams &) {
+		KeyMap::RestoreDefault();
+		g_Config.Save("Asepsp::AutoMapGamepad");
+		g_OSD.Show(OSDType::MESSAGE_SUCCESS, "Gamepad Auto-Configured", "DualSense / Xbox / Android BT mappings restored", "I_CONTROLLER", 2.5f, "padcfg");
+	});
 	page->Choice("Control mapping").OpensScreen().OnClick([host](UI::EventParams &e) {
 		host->PageScreenManager()->push(new ControlMappingScreen(host->PageGamePath()));
 	});
@@ -93,6 +103,7 @@ void BuildControlsSettings(SettingsPage *page) {
 
 		page->Setting(&g_Config.iTouchButtonStyle).Enabled(&g_Config.bShowTouchControls);
 		page->Setting(&g_Config.iTouchButtonAccent).Enabled(&g_Config.bShowTouchControls);
+		page->Setting(&g_Config.fTouchGlobalScale).Enabled(&g_Config.bShowTouchControls).LiveUpdate();
 		page->Setting(&g_Config.bTouchButtonGlow).Enabled(&g_Config.bShowTouchControls);
 		page->Setting(&g_Config.iTouchLayoutPreset).Enabled(&g_Config.bShowTouchControls).OnChange([](UI::EventParams &) {
 			const DeviceOrientation orientation = g_display.GetDeviceOrientation();

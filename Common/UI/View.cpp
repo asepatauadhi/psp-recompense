@@ -970,12 +970,14 @@ void CheckBox::Draw(UIContext &dc) {
 		const float trackX = bounds.x2() - paddingX - trackW;
 		const float trackY = bounds.centerY() - trackH * 0.5f;
 		const Bounds trackBounds(trackX, trackY, trackW, trackH);
-		const uint32_t offTrack = IsEnabled() ? 0xCC48372D : 0x66342A24;
+		// colorBlend(a, b, alpha) computes a * alpha + b * (1 - alpha)!
+		// So RIGHT (toggleAnim_ = 1.0, Active/ON) = luminous PlayStation Blue; LEFT (0.0, OFF) = muted dark slate!
+		const uint32_t offTrack = IsEnabled() ? 0xCC3C2F28 : 0x662B221E;
 		const uint32_t onTrack = IsEnabled() ? g_ps5AccentABGR : colorAlpha(g_ps5AccentABGR, 0.45f);
-		const uint32_t trackCol = colorBlend(offTrack, onTrack, toggleAnim_);
+		const uint32_t trackCol = colorBlend(onTrack, offTrack, toggleAnim_);
 
 		dc.FillRoundRect(Drawable(trackCol), trackBounds, trackH * 0.5f);
-		dc.Draw()->DrawRoundRect(trackBounds, trackH * 0.5f, focused ? 0xE6FFFFFF : 0x3CFFFFFF, RoundRectStyle::OutlineThin, RoundCorners::All);
+		dc.Draw()->DrawRoundRect(trackBounds, trackH * 0.5f, focused ? 0xF0FFFFFF : (toggleAnim_ > 0.5f ? 0x66FFFFFF : 0x36FFFFFF), RoundRectStyle::OutlineThin, RoundCorners::All);
 
 		const float pad = 3.5f;
 		const float knobR = (trackH - pad * 2.0f) * 0.5f;
@@ -983,7 +985,10 @@ void CheckBox::Draw(UIContext &dc) {
 
 		dc.Flush();
 		dc.BeginNoTex();
-		dc.Draw()->FillCircle(knobX, bounds.centerY() + 1.0f, knobR + 0.8f, 16, 0x48000000);
+		if (toggleAnim_ > 0.5f && IsEnabled()) {
+			dc.Draw()->FillCircle(knobX, bounds.centerY(), knobR + 2.8f, 16, colorAlpha(g_ps5AccentABGR, 0.35f * toggleAnim_));
+		}
+		dc.Draw()->FillCircle(knobX, bounds.centerY() + 1.0f, knobR + 0.8f, 16, 0x55000000);
 		dc.Draw()->FillCircle(knobX, bounds.centerY(), knobR, 16, IsEnabled() ? 0xFFFFFFFF : 0x99CCCCCC);
 		dc.Flush();
 		dc.Begin();

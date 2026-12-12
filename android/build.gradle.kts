@@ -193,7 +193,7 @@ android {
 	productFlavors {
 		create("normal") {
 			isDefault = true
-			applicationId = "org.ppsspp.recompense"
+			applicationId = "org.ppsspp.asepsp"
 			dimension = "variant"
 			externalNativeBuild {
 				cmake {

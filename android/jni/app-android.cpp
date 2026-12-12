@@ -1718,13 +1718,32 @@ extern "C" jint JNICALL Java_org_ppsspp_ppsspp_NativeApp_getDesiredBackbufferHei
 
 extern "C" jint JNICALL Java_org_ppsspp_ppsspp_NativeApp_getDisplayFramerateMode(JNIEnv *, jclass) {
 	if (g_Config.iDisplayFramerateMode == 0 && g_Config.bX6881PerfFixes && g_Config.bX6881SmartRefreshRate) {
-		return 2; // FIXED_SOURCE: exact 60Hz integer cadence on 120Hz Infinix Hot 50 Pro AMOLED
+		return 2; // FIXED_SOURCE: smooth cadence on 120Hz Infinix Hot 50 Pro AMOLED
 	}
 	return g_Config.iDisplayFramerateMode;
 }
 
+extern "C" jfloat JNICALL Java_org_ppsspp_ppsspp_NativeApp_getDesiredRefreshRateHz(JNIEnv *, jclass) {
+	if (g_Config.iUniversalFPSUnlock == (int)UniversalFPSUnlockMode::UNLOCK_120_AMOLED) {
+		return 120.0f;
+	}
+	return (float)g_Config.iDisplayRefreshRate;
+}
+
 extern "C" void JNICALL Java_org_ppsspp_ppsspp_NativeApp_setBatteryTempTenthsC(JNIEnv *, jclass, jint tenthsC) {
 	X6881::SetBatteryTempTenthsC(tenthsC);
+}
+
+extern "C" void JNICALL Java_org_ppsspp_ppsspp_NativeApp_setConnectedGamepadName(JNIEnv *env, jclass, jstring jname) {
+	if (!jname) {
+		X6881::SetConnectedGamepadName("");
+		return;
+	}
+	const char *chars = env->GetStringUTFChars(jname, nullptr);
+	if (chars) {
+		X6881::SetConnectedGamepadName(chars);
+		env->ReleaseStringUTFChars(jname, chars);
+	}
 }
 
 std::vector<std::string> System_GetCameraDeviceList() {

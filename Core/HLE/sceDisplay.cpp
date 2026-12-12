@@ -1255,6 +1255,10 @@ int __DisplayGetFramebufChanges() {
 }
 
 bool __DisplayLimitTo30FPS() {
+	// Asepsp Universal FPS Unlocker overrides 30 FPS locks across all PSP titles!
+	if (g_Config.iUniversalFPSUnlock != (int)UniversalFPSUnlockMode::OFF) {
+		return false;
+	}
 	switch ((FrameRateLimit30)g_Config.iLimitFrameRateTo30) {
 	case FrameRateLimit30::ALWAYS: return true;
 	case FrameRateLimit30::OFF: return false;
@@ -1339,6 +1343,10 @@ static int sceDisplayWaitVblankStartMulti(int vblanks) {
 	if (__IsInInterrupt())
 		return hleLogWarning(Log::sceDisplay, SCE_KERNEL_ERROR_ILLEGAL_CONTEXT, "in interrupt");
 
+	// Asepsp Universal FPS Unlocker: unclamp 20/30 FPS multi-vblank waits down to 1 VBlank!
+	if (g_Config.iUniversalFPSUnlock != (int)UniversalFPSUnlockMode::OFF && vblanks > 1) {
+		vblanks = 1;
+	}
 	__DisplayWaitForVblanks("vblank start multi waited", vblanks);
 	return hleLogDebug(Log::sceDisplay, 0);
 }
@@ -1368,6 +1376,9 @@ static int sceDisplayWaitVblankStartMultiCB(int vblanks) {
 	if (__IsInInterrupt())
 		return hleLogWarning(Log::sceDisplay, SCE_KERNEL_ERROR_ILLEGAL_CONTEXT, "in interrupt");
 
+	if (g_Config.iUniversalFPSUnlock != (int)UniversalFPSUnlockMode::OFF && vblanks > 1) {
+		vblanks = 1;
+	}
 	__DisplayWaitForVblanksCB("vblank start multi waited", vblanks);
 	return hleLogDebug(Log::sceDisplay, 0);
 }
@@ -1512,6 +1523,8 @@ void Register_sceDisplay_driver() {
 static void __DisplaySetFramerate(void) {
 	if (System_GetPropertyInt(SYSPROP_DEVICE_TYPE) == DEVICE_TYPE_VR)
 		framerate = g_Config.bForce72Hz ? 72 : 60;
+	else if (g_Config.iUniversalFPSUnlock == (int)UniversalFPSUnlockMode::UNLOCK_120_AMOLED)
+		framerate = 120;
 	else
 		framerate = g_Config.iDisplayRefreshRate;
 

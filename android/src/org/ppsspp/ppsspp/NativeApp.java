@@ -93,7 +93,9 @@ public class NativeApp {
 
 	public static native int getSelectedCamera();
 	public static native int getDisplayFramerateMode();
+	public static native float getDesiredRefreshRateHz();
 	public static native void setBatteryTempTenthsC(int tenthsC);
+	public static native void setConnectedGamepadName(String name);
 	public static native void setGpsDataAndroid(long time, float hdop, float latitude, float longitude, float altitude, float speed, float bearing);
 	public static native void setSatInfoAndroid(short index, short id, short elevation, short azimuth, short snr, short good);
 	public static native void pushCameraImageAndroid(byte[] image);

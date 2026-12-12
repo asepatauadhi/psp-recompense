@@ -34,6 +34,7 @@
 #include "Core/ControlMapper.h"
 #include "UI/GamepadEmu.h"
 #include "UI/PS5Style.h"
+#include "UI/TouchButtonRenderer.h"
 
 const float TOUCH_SCALE_FACTOR = 1.5f;
 
@@ -200,53 +201,7 @@ void MultiTouchButton::Draw(UIContext &dc) {
 	float opacity = std::max(g_gamepadOpacity, minimumAlpha_);
 	if (opacity <= 0.0f)
 		return;
-
-	const int style = g_Config.iTouchButtonStyle;
-	const bool isModernPS5 = (style >= 3);
-	const bool isDown = IsDownVisually();
-	const uint32_t accentRGB = PS5::GetTouchAccentColorABGR(g_Config.iTouchButtonAccent) & 0x00FFFFFF;
-
-	float scale = scale_;
-	if (isDown) {
-		if (style == 2 || isModernPS5) {
-			scale *= isModernPS5 ? 1.09f : 1.0f;
-			opacity = std::min(1.0f, opacity * 1.45f);
-		} else {
-			scale *= TOUCH_SCALE_FACTOR;
-			opacity = std::min(1.0f, opacity * 1.15f);
-		}
-	}
-
-	uint32_t colorBg = colorAlpha(GetButtonColor(), opacity);
-	uint32_t downBg = colorAlpha(isModernPS5 ? accentRGB : 0xFFFFFF, opacity * (isModernPS5 ? 0.58f : 0.5f));
-	uint32_t symRGB = GetSymbolTint(img_);
-	uint32_t color = colorAlpha(isDown && isModernPS5 ? 0xFFFFFF : symRGB, std::min(1.0f, opacity * 1.15f));
-
-	// Frosted dark glass circular/pill backing for PS5 DualSense Glass / Midnight / Classic PSP styles
-	if (style == 3 || style == 4 || style == 5) {
-		uint32_t glassFill = (style == 4) ? 0x1A100A : 0x2A180D;
-		float fillAlpha = opacity * (style == 4 ? 0.68f : 0.52f);
-		if (bgImg_ != bgDownImg_) {
-			dc.Draw()->DrawImageRotated(bgDownImg_, bounds_.centerX(), bounds_.centerY(), scale, bgAngle_ * (M_PI * 2 / 360.0f), colorAlpha(glassFill, fillAlpha), flipImageH_);
-		}
-	}
-
-	if (isDown && (style == 2 || (isModernPS5 && g_Config.bTouchButtonGlow))) {
-		if (bgImg_ != bgDownImg_) {
-			dc.Draw()->DrawImageRotated(bgDownImg_, bounds_.centerX(), bounds_.centerY(), scale * 1.08f, bgAngle_ * (M_PI * 2 / 360.0f), downBg, flipImageH_);
-		}
-		colorBg = colorAlpha(accentRGB, std::min(1.0f, opacity * 1.3f));
-	}
-
-	dc.Draw()->DrawImageRotated(bgImg_, bounds_.centerX(), bounds_.centerY(), scale, bgAngle_ * (M_PI * 2 / 360.0f), colorBg, flipImageH_);
-
-	float x = bounds_.centerX();
-	float y = bounds_.centerY();
-	if (img_ == ImageID("I_TRIANGLE"))
-		y -= 2.8f * scale;
-	if (img_ == ImageID("I_FAST_FORWARD_LINE"))
-		x += 2.0f * scale;
-	dc.Draw()->DrawImageRotated(img_, x, y, scale, angle_ * (M_PI * 2 / 360.0f), color);
+	TouchRenderer::DrawButton(dc, bounds_, bgImg_, img_, scale_, angle_, flipImageH_, IsDownVisually(), opacity);
 }
 
 bool BoolButton::Touch(const TouchInput &input) {
@@ -513,41 +468,13 @@ void PSPDpad::Draw(UIContext &dc) {
 	}
 	int buttons = __CtrlPeekButtons();
 	float r = D_pad_Radius * spacing_;
+	int downMask = 0;
 	for (int i = 0; i < 4; i++) {
-		bool isDown = (buttons & rotatedDir[i]) != 0;
-		float x = bounds_.centerX() + xoff[i] * r;
-		float y = bounds_.centerY() + yoff[i] * r;
-		float x2 = bounds_.centerX() + xoff[i] * (r + 10.f * scale_);
-		float y2 = bounds_.centerY() + yoff[i] * (r + 10.f * scale_);
-		float angle = i * (M_PI / 2.0f);
-		float imgScale = isDown ? scale_ * TOUCH_SCALE_FACTOR : scale_;
-		float imgOpacity = opacity;
-
-		const bool isModernPS5 = g_Config.iTouchButtonStyle >= 3;
-		const uint32_t accentRGB = PS5::GetTouchAccentColorABGR(g_Config.iTouchButtonAccent) & 0x00FFFFFF;
-
-		if (g_Config.iTouchButtonStyle == 3 || g_Config.iTouchButtonStyle == 4 || g_Config.iTouchButtonStyle == 5) {
-			uint32_t glassFill = (g_Config.iTouchButtonStyle == 4) ? 0x1A100A : 0x2A180D;
-			if (arrowIndex_ != arrowDownIndex_)
-				dc.Draw()->DrawImageRotated(arrowDownIndex_, x, y, scale_, angle + PI, colorAlpha(glassFill, imgOpacity * 0.55f), false);
+		if ((buttons & rotatedDir[i]) != 0) {
+			downMask |= (1 << i);
 		}
-
-		if (isDown && (g_Config.iTouchButtonStyle == 2 || (isModernPS5 && g_Config.bTouchButtonGlow))) {
-			imgScale = isModernPS5 ? scale_ * 1.08f : scale_;
-			imgOpacity = std::min(1.0f, imgOpacity * 1.4f);
-
-			uint32_t downBg = colorAlpha(isModernPS5 ? accentRGB : 0x00FFFFFF, imgOpacity * 0.55f);
-			if (arrowIndex_ != arrowDownIndex_)
-				dc.Draw()->DrawImageRotated(arrowDownIndex_, x, y, imgScale, angle + PI, downBg, false);
-		}
-
-		uint32_t colorBg = colorAlpha((isDown && isModernPS5) ? accentRGB : GetButtonColor(), imgOpacity);
-		uint32_t color = colorAlpha(0xFFFFFF, imgOpacity);
-
-		dc.Draw()->DrawImageRotated(arrowIndex_, x, y, imgScale, angle + PI, colorBg, false);
-		if (overlayIndex_.isValid())
-			dc.Draw()->DrawImageRotated(overlayIndex_, x2, y2, imgScale, angle + PI, color);
 	}
+	TouchRenderer::DrawDpad(dc, bounds_.centerX(), bounds_.centerY(), r, scale_, downMask, opacity);
 }
 
 PSPStick::PSPStick(ImageID bgImg, std::string_view key, ImageID stickImg, ImageID stickDownImg, int stick, float scale, UI::LayoutParams *layoutParams)
@@ -586,13 +513,12 @@ void PSPStick::Draw(UIContext &dc) {
 	rotateTouchHelper(dx, dy);
 
 	const TouchControlConfig &config = g_Config.GetTouchControlsConfig(g_display.GetDeviceOrientation());
-
-	if (!config.bHideStickBackground)
-		dc.Draw()->DrawImage(bgImg_, stickX, stickY, 1.0f * scale_, colorBg, ALIGN_CENTER);
 	float headScale = stick_ ? config.fRightStickHeadScale : config.fLeftStickHeadScale;
-	if (dragPointerId_ != -1 && g_Config.iTouchButtonStyle == 2 && stickDownImg_ != stickImageIndex_)
-		dc.Draw()->DrawImage(stickDownImg_, stickX + dx * stick_size_ * scale_, stickY - dy * stick_size_ * scale_, 1.0f * scale_ * headScale, downBg, ALIGN_CENTER);
-	dc.Draw()->DrawImage(stickImageIndex_, stickX + dx * stick_size_ * scale_, stickY - dy * stick_size_ * scale_, 1.0f * scale_ * headScale, colorBg, ALIGN_CENTER);
+	float baseR = 54.0f * scale_;
+	float headR = 28.0f * scale_ * headScale;
+	float knobX = stickX + dx * stick_size_ * scale_;
+	float knobY = stickY - dy * stick_size_ * scale_;
+	TouchRenderer::DrawAnalogStick(dc, stickX, stickY, knobX, knobY, baseR, headR, scale_, dragPointerId_ != -1, config.bHideStickBackground, opacity);
 }
 
 bool PSPStick::Touch(const TouchInput &input) {

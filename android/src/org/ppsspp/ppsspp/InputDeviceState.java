@@ -105,15 +105,37 @@ public class InputDeviceState {
 
 	public static boolean inputSourceIsJoystick(int source) {
 		return (source & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK ||
+				(source & InputDevice.SOURCE_CLASS_JOYSTICK) != 0 ||
 				(source & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD ||
 				(source & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD;
 	}
 
+	public static boolean isGamepadKeyEvent(KeyEvent event) {
+		if (event == null) return false;
+		if (KeyEvent.isGamepadButton(event.getKeyCode())) return true;
+		int src = event.getSource();
+		if (inputSourceIsJoystick(src)) return true;
+		InputDevice dev = event.getDevice();
+		if (dev != null && inputSourceIsJoystick(dev.getSources())) {
+			int kc = event.getKeyCode();
+			if (kc == KeyEvent.KEYCODE_DPAD_UP || kc == KeyEvent.KEYCODE_DPAD_DOWN ||
+				kc == KeyEvent.KEYCODE_DPAD_LEFT || kc == KeyEvent.KEYCODE_DPAD_RIGHT ||
+				kc == KeyEvent.KEYCODE_DPAD_CENTER || kc == KeyEvent.KEYCODE_ENTER) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public InputDeviceState(InputDevice device, boolean fromConnectedNotification) {
 		sources = device.getSources();
-		// First, anything that's a gamepad is a gamepad, even if it has a keyboard or pointer.
-		// We also don't bother supporting multiple gamepads, we send them all to PAD0.
-		if ((sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD) {
+		// Asepsp Gamepad Detection Fix:
+		// Always prioritize GAMEPAD / JOYSTICK / DPAD BEFORE KEYBOARD so generic BT controllers
+		// (DualSense, DS4, Xbox, BSP-D3/D8, Gamesir, Ipega, Terios) never get misclassified as a keyboard or mouse!
+		if ((sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
+			(sources & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK ||
+			(sources & InputDevice.SOURCE_CLASS_JOYSTICK) != 0 ||
+			((sources & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD && device.getKeyboardType() != InputDevice.KEYBOARD_TYPE_ALPHABETIC)) {
 			this.deviceId = NativeApp.DEVICE_ID_PAD_0;
 		} else if ((sources & InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD && device.getKeyboardType() == InputDevice.KEYBOARD_TYPE_ALPHABETIC) {
 			this.deviceId = NativeApp.DEVICE_ID_KEYBOARD;
@@ -122,7 +144,6 @@ public class InputDeviceState {
 		} else if ((sources & InputDevice.SOURCE_CLASS_POINTER) == InputDevice.SOURCE_CLASS_POINTER) {
 			this.deviceId = NativeApp.DEVICE_ID_MOUSE;
 		} else {
-			// Built-in device buttons like Back etc.
 			this.deviceId = NativeApp.DEVICE_ID_DEFAULT;
 		}
 
@@ -139,9 +160,11 @@ public class InputDeviceState {
 			mAxes[i++] = range.getAxis();
 		}
 
-		Log.i(TAG, "Registering input device with " + numAxes + " axes: " + device.getName());
+		Log.i(TAG, "Registering input device with " + numAxes + " axes: " + device.getName() + " mappedId=" + this.deviceId);
 		logAdvanced(device);
-		if (deviceId == NativeApp.DEVICE_ID_PAD_0 && fromConnectedNotification) {
+		// Notify native even on startup / post-registration so already-paired BT/USB controllers auto-bind immediately!
+		if (deviceId == NativeApp.DEVICE_ID_PAD_0) {
+			NativeApp.setConnectedGamepadName(device.getName() != null ? device.getName() : "Controller");
 			NativeApp.sendMessageFromJava("inputDeviceConnectedID", String.valueOf(this.deviceId));
 			NativeApp.sendMessageFromJava("inputDeviceConnected", device.getName());
 		}
@@ -149,6 +172,7 @@ public class InputDeviceState {
 
 	public void Disconnect() {
 		if (deviceId == NativeApp.DEVICE_ID_PAD_0) {
+			NativeApp.setConnectedGamepadName("");
 			NativeApp.sendMessageFromJava("inputDeviceDisconnectedID", String.valueOf(this.deviceId));
 		}
 		// Also reset all the buttons and axes.
@@ -176,8 +200,12 @@ public class InputDeviceState {
 			}
 		}
 
+		int effectiveDeviceId = KeyEvent.isGamepadButton(keyCode) ? NativeApp.DEVICE_ID_PAD_0 : deviceId;
+		if (effectiveDeviceId == NativeApp.DEVICE_ID_PAD_0 && mDevice != null && mDevice.getName() != null) {
+			NativeApp.setConnectedGamepadName(mDevice.getName());
+		}
 		pressedKeys.add(keyCode);
-		return NativeApp.keyDown(deviceId, keyCode, repeat);
+		return NativeApp.keyDown(effectiveDeviceId, keyCode, repeat);
 	}
 
 	// This is called from dispatchKeyEvent.
@@ -192,8 +220,9 @@ public class InputDeviceState {
 			}
 		}
 
+		int effectiveDeviceId = KeyEvent.isGamepadButton(keyCode) ? NativeApp.DEVICE_ID_PAD_0 : deviceId;
 		pressedKeys.remove(keyCode);
-		return NativeApp.keyUp(deviceId, keyCode);
+		return NativeApp.keyUp(effectiveDeviceId, keyCode);
 	}
 
 	public void onJoystickMotion(MotionEvent event) {
@@ -212,7 +241,9 @@ public class InputDeviceState {
 				mAxisPrevValue[i] = value;
 			}
 		}
-		NativeApp.joystickAxis(deviceId, mAxisIds, mValues, count);
+		if (count > 0) {
+			NativeApp.joystickAxis(NativeApp.DEVICE_ID_PAD_0, mAxisIds, mValues, count);
+		}
 	}
 
 	private boolean isInvalidKeyCode(int keyCode) {

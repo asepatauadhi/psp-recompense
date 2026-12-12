@@ -780,6 +780,12 @@ void GamePauseScreen::CreateViews() {
 	// PlayStation 5 Control Center Quick Actions Strip!
 	if (g_Config.bQuickPauseOverlay) {
 		ChoiceGroup *ps5Quick = rightColumnItems->Add(new ChoiceGroup("PS5 Control Center"));
+		std::string fpsLabel = StringFromFormat("FPS Unlock: %s", X6881::GetFPSUnlockShortName(g_Config.iUniversalFPSUnlock));
+		ps5Quick->Add(new Choice(fpsLabel, ImageID("I_FAST_FORWARD")))->OnClick.Add([this](UI::EventParams &) {
+			int next = (g_Config.iUniversalFPSUnlock + 1) % 4;
+			X6881::ApplyUniversalFPSUnlock((UniversalFPSUnlockMode)next, true);
+			RecreateViews();
+		});
 		std::string turboLabel = g_Config.bX6881PerfFixes
 			? StringFromFormat("X6881: %s", X6881::GetProfileShortName(g_Config.iX6881PerfProfile))
 			: "X6881 Engine: Off";
@@ -788,7 +794,7 @@ void GamePauseScreen::CreateViews() {
 			X6881::ApplyProfile((X6881PerfProfile)next, true);
 			RecreateViews();
 		});
-		ps5Quick->Add(new Choice("Touch Controls & Presets", ImageID("I_CONTROLLER")))->OnClick.Add([this](UI::EventParams &) {
+		ps5Quick->Add(new Choice("Touch Style & Presets", ImageID("I_CONTROLLER")))->OnClick.Add([this](UI::EventParams &) {
 			screenManager()->push(new TouchControlLayoutScreen(gamePath_));
 		});
 		ps5Quick->Add(new Choice("Capture Screenshot", ImageID("I_DISPLAY")))->OnClick.Add([this](UI::EventParams &) {

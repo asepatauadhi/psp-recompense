@@ -924,6 +924,34 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 		updateSustainedPerformanceMode();
 		updateSystemUiVisibility();
 		updateBatteryTempTelemetry();
+		scanConnectedGamepads();
+	}
+
+	private void scanConnectedGamepads() {
+		try {
+			int[] ids = InputDevice.getDeviceIds();
+			String activePad = "";
+			for (int id : ids) {
+				InputDevice dev = InputDevice.getDevice(id);
+				if (dev == null) continue;
+				if (!InputDeviceState.inputSourceIsJoystick(dev.getSources())) continue;
+				boolean exists = false;
+				for (InputDeviceState s : inputPlayers) {
+					if (s.getDevice().getId() == id) {
+						exists = true;
+						break;
+					}
+				}
+				if (!exists) {
+					inputPlayers.add(new InputDeviceState(dev, true));
+				}
+				if (activePad.isEmpty() && dev.getName() != null) {
+					activePad = dev.getName();
+				}
+			}
+			NativeApp.setConnectedGamepadName(activePad);
+		} catch (Exception ignored) {
+		}
 	}
 
 	private void updateBatteryTempTelemetry() {
@@ -1214,7 +1242,7 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 			}
 
 			Log.i(TAG, "Activity #" + activityNumber + ": starting the render loop");
-			applyFrameRate(mSurface, 60.0f);
+			applyFrameRate(mSurface, NativeApp.getDesiredRefreshRateHz());
 			renderLoopRunning = runRenderLoop(mSurface);
 			renderLoopActivity = activityNumber;
 		}
@@ -1418,6 +1446,7 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 		updateSustainedPerformanceMode();
 		updateSystemUiVisibility();
 		updateBatteryTempTelemetry();
+		scanConnectedGamepads();
 
 		// OK, config should be initialized, we can query for screen rotation.
 		updateScreenRotation("onResume");
@@ -1544,7 +1573,9 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 			return super.dispatchKeyEvent(event);
 		}
 		// Log.d(TAG, "key event source: " + event.getSource());
-		if (NativeApp.isFromSource(event, InputDevice.SOURCE_MOUSE)) {
+		// Asepsp Gamepad Detection Fix: NEVER let DualSense/DS4/BT controllers with a touchpad (SOURCE_MOUSE)
+		// get swallowed by the mouse handler before gamepad button dispatch!
+		if (NativeApp.isFromSource(event, InputDevice.SOURCE_MOUSE) && !InputDeviceState.isGamepadKeyEvent(event)) {
 			Log.i(TAG, "Forwarding key event from mouse: " + event.getKeyCode() + " useModernB2: " + useModernMouseEventsB2);
 			if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && !useModernMouseEventsB2) {
 				// Probably a right click
@@ -1584,7 +1615,7 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 		// XInput device on Android returns source 1281 or 0x501, which equals GAMEPAD | KEYBOARD.
 		// Shield Remote returns 769 or 0x301 which equals DPAD | KEYBOARD.
 
-		if (InputDeviceState.inputSourceIsJoystick(sources)) {
+		if (InputDeviceState.inputSourceIsJoystick(sources) || InputDeviceState.isGamepadKeyEvent(event)) {
 			passThrough = false;
 		}
 

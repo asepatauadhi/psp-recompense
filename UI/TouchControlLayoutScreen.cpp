@@ -38,6 +38,7 @@
 #include "UI/TouchControlVisibilityScreen.h"
 #include "UI/TouchPresets.h"
 #include "UI/PS5Style.h"
+#include "UI/TouchButtonRenderer.h"
 
 static float layoutAreaScale = 1.0f;
 
@@ -127,33 +128,22 @@ public:
 	void Draw(UIContext &dc) override {
 		scale_ = theScale_*layoutAreaScale;
 		float opacity = GamepadGetOpacity();
-		uint32_t colorBg = colorAlpha(GetButtonColor(), opacity);
-		uint32_t color = colorAlpha(0xFFFFFF, opacity);
-
-		int centerX = bounds_.centerX();
-		int centerY = bounds_.centerY();
-
+		float centerX = bounds_.centerX();
+		float centerY = bounds_.centerY();
 		float spacing = spacing_ * baseActionButtonSpacing * layoutAreaScale;
+		float btnSize = 64.0f * scale_;
+
 		if (circleVisible_) {
-			dc.Draw()->DrawImageRotated(roundId_, centerX + spacing, centerY, scale_, 0, colorBg, false);
-			dc.Draw()->DrawImageRotated(circleId_,  centerX + spacing, centerY, scale_, 0, color, false);
+			TouchRenderer::DrawButton(dc, Bounds::FromCenterWH(centerX + spacing, centerY, btnSize, btnSize), roundId_, circleId_, scale_, 0, false, false, opacity);
 		}
-
 		if (crossVisible_) {
-			dc.Draw()->DrawImageRotated(roundId_, centerX, centerY + spacing, scale_, 0, colorBg, false);
-			dc.Draw()->DrawImageRotated(crossId_, centerX, centerY + spacing, scale_, 0, color, false);
+			TouchRenderer::DrawButton(dc, Bounds::FromCenterWH(centerX, centerY + spacing, btnSize, btnSize), roundId_, crossId_, scale_, 0, false, false, opacity);
 		}
-
 		if (triangleVisible_) {
-			float y = centerY - spacing;
-			y -= 2.8f * scale_;
-			dc.Draw()->DrawImageRotated(roundId_, centerX, centerY - spacing, scale_, 0, colorBg, false);
-			dc.Draw()->DrawImageRotated(triangleId_, centerX, y, scale_, 0, color, false);
+			TouchRenderer::DrawButton(dc, Bounds::FromCenterWH(centerX, centerY - spacing, btnSize, btnSize), roundId_, triangleId_, scale_, 0, false, false, opacity);
 		}
-
 		if (squareVisible_) {
-			dc.Draw()->DrawImageRotated(roundId_, centerX - spacing, centerY, scale_, 0, colorBg, false);
-			dc.Draw()->DrawImageRotated(squareId_, centerX - spacing, centerY, scale_, 0, color, false);
+			TouchRenderer::DrawButton(dc, Bounds::FromCenterWH(centerX - spacing, centerY, btnSize, btnSize), roundId_, squareId_, scale_, 0, false, false, opacity);
 		}
 		scale_ = theScale_/layoutAreaScale;
 	};
@@ -256,25 +246,8 @@ public:
 	void Draw(UIContext &dc) override {
 		scale_ = theScale_*layoutAreaScale;
 		float opacity = GamepadGetOpacity();
-		uint32_t colorBg = colorAlpha(GetButtonColor(), opacity);
-		uint32_t color = colorAlpha(0xFFFFFF, opacity);
-
-		static const float xoff[4] = {1, 0, -1, 0};
-		static const float yoff[4] = {0, 1, 0, -1};
-
-		ImageID dirImage = g_Config.iTouchButtonStyle ? ImageID("I_DIR_LINE") : ImageID("I_DIR");
-
-		for (int i = 0; i < 4; i++) {
-			float r = D_pad_Radius * spacing_ * layoutAreaScale;
-			float x = bounds_.centerX() + xoff[i] * r;
-			float y = bounds_.centerY() + yoff[i] * r;
-			float x2 = bounds_.centerX() + xoff[i] * (r + 10.f * scale_);
-			float y2 = bounds_.centerY() + yoff[i] * (r + 10.f * scale_);
-			float angle = i * M_PI / 2;
-
-			dc.Draw()->DrawImageRotated(dirImage, x, y, scale_, angle + PI, colorBg, false);
-			dc.Draw()->DrawImageRotated(ImageID("I_ARROW"), x2, y2, scale_, angle + PI, color);
-		}
+		float r = D_pad_Radius * spacing_ * layoutAreaScale;
+		TouchRenderer::DrawDpad(dc, bounds_.centerX(), bounds_.centerY(), r, scale_, 0, opacity);
 		scale_ = theScale_ / layoutAreaScale;
 	}
 
@@ -299,16 +272,9 @@ public:
 
 	void Draw(UIContext &dc) override {
 		scale_ = theScale_ * layoutAreaScale;
-
 		float opacity = GamepadGetOpacity();
-		uint32_t colorBg = colorAlpha(GetButtonColor(), opacity);
-
-		const ImageID stickImage = g_Config.iTouchButtonStyle ? ImageID("I_STICK_LINE") : ImageID("I_STICK");
-		const ImageID stickBg = g_Config.iTouchButtonStyle ? ImageID("I_STICK_BG_LINE") : ImageID("I_STICK_BG");
-
-		dc.Draw()->DrawImage(stickBg, bounds_.centerX(), bounds_.centerY(), scale_, colorBg, ALIGN_CENTER);
-		dc.Draw()->DrawImage(stickImage, bounds_.centerX(), bounds_.centerY(), scale_ * spacing_, colorBg, ALIGN_CENTER);
-
+		TouchRenderer::DrawAnalogStick(dc, bounds_.centerX(), bounds_.centerY(), bounds_.centerX(), bounds_.centerY(),
+			54.0f * scale_, 28.0f * scale_ * spacing_, scale_, false, false, opacity);
 		scale_ = theScale_ / layoutAreaScale;
 	}
 
@@ -691,10 +657,8 @@ void TouchControlLayoutScreen::CreateViews() {
 		TouchPresets::ApplyPreset(&g_Config.GetTouchControlsConfig(orient), (TouchLayoutPreset)next, orient, b.w, b.h, true);
 		RecreateViews();
 	});
-	static const char *styleShortNames[7] = { "Classic", "Thin", "Glow", "PS5 Glass", "Midnight", "PSP Color", "Neon" };
-	int styleIdx = std::clamp(g_Config.iTouchButtonStyle, 0, 6);
-	presetGroup->Add(new Choice(StringFromFormat("Style: %s", styleShortNames[styleIdx])))->OnClick.Add([this](UI::EventParams &) {
-		g_Config.iTouchButtonStyle = (g_Config.iTouchButtonStyle + 1) % 7;
+	presetGroup->Add(new Choice(StringFromFormat("Style: %s", TouchRenderer::GetStyleShortName(g_Config.iTouchButtonStyle))))->OnClick.Add([this](UI::EventParams &) {
+		g_Config.iTouchButtonStyle = (g_Config.iTouchButtonStyle + 1) % 6;
 		RecreateViews();
 	});
 	presetGroup->Add(new Choice("Save Slot 1"))->OnClick.Add([this](UI::EventParams &) {
