@@ -34,6 +34,7 @@
 #include "GPU/Common/FramebufferManagerCommon.h"
 
 #include "UI/DevScreens.h"
+#include "Common/Data/Color/RGBAUtil.h"
 #include "UI/DebugOverlay.h"
 #include "UI/PS5Style.h"
 #include "Core/X6881Optimizer.h"

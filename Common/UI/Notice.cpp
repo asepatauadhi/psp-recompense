@@ -1,3 +1,5 @@
+#include <algorithm>
+#include "Common/Data/Color/RGBAUtil.h"
 #include "Common/UI/UI.h"
 #include "Common/UI/Notice.h"
 #include "Common/UI/IconCache.h"
