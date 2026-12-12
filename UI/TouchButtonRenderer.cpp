@@ -7,6 +7,7 @@
 #include "Common/Render/DrawBuffer.h"
 #include "Common/UI/Context.h"
 #include "Common/UI/UI.h"
+#include "Common/UI/View.h"
 #include "Core/Config.h"
 #include "UI/PS5Style.h"
 

@@ -109,7 +109,6 @@ protected:
 	std::string searchFilter_;
 
 	friend class RemoteISOBrowseScreen;
-class PS5HomeView;
 private:
 	void InstantHighlight(const Path &path);
 };
